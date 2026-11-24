@@ -328,15 +328,25 @@ local function notifyLookup(kind, isErr, body)
     onAction = "onLyricsNotifyAction",
     context = key,
   }
-  -- pcall: у хостов без API 56 options с кнопками отвергаются — тогда хотим
-  -- обычное уведомление вместо молчаливого отказа.
-  pcall(function()
+  -- Старые шеллы без API 56 могут отвергнуть options с кнопками: первый вызов
+  -- пробуем с кнопками, при отказе повторяем обычный тост — пользователь всё
+  -- равно должен узнать, что текст не найден.
+  local ok = pcall(function()
     if isErr then
       noctalia.notifyError(noctalia.tr("notify.unreachable-title"), body, opts)
     else
       noctalia.notify(noctalia.tr("notify.no-lyrics-title"), body, opts)
     end
   end)
+  if not ok then
+    pcall(function()
+      if isErr then
+        noctalia.notifyError(noctalia.tr("notify.unreachable-title"), body)
+      else
+        noctalia.notify(noctalia.tr("notify.no-lyrics-title"), body)
+      end
+    end)
+  end
 end
 
 -- quiet: трек без названия — не lookup-неудача, тост не нужен.
