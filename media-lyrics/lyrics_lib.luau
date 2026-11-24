@@ -599,27 +599,27 @@ function lib.sourceOrder(cfg)
   return out
 end
 
--- Fallback: some players (yt-music via mpv --force-media-title="Title - Artist") leave
--- xesam:artist empty and embed the artist at the end of xesam:title. Split only
--- when artist is empty/whitespace, on the LAST " - ". Empty parts => no split.
+-- разбор «Artist — Title», слитого в title, когда MPRIS yt-music отдаёт пустой artist.
+-- Только при пустом artist; разбиваем по ПЕРВОМУ « - »/« — »: первая часть -> artist,
+-- вторая -> title. Консервативно: никакой чистки «(Official Video)» и т.п.
 function lib.splitTitleArtist(title, artist)
     title = title or ""
     artist = artist or ""
     if trim(artist) ~= "" then
         return title, artist
     end
-    local lastPos = nil
-    local start = 1
-    while true do
-        local i = title:find(" - ", start, true)
-        if not i then break end
-        lastPos = i
-        start = i + 3
+    local bestPos, bestSepLen = nil, 0
+    for _, sep in ipairs({ " — ", " - " }) do
+        local i = title:find(sep, 1, true)
+        if i and (bestPos == nil or i < bestPos) then
+            bestPos = i
+            bestSepLen = #sep
+        end
     end
-    if lastPos then
-        local t = title:sub(1, lastPos - 1)
-        local a = title:sub(lastPos + 3)
-        if trim(t) ~= "" and trim(a) ~= "" then
+    if bestPos then
+        local a = title:sub(1, bestPos - 1)
+        local t = title:sub(bestPos + bestSepLen)
+        if trim(a) ~= "" and trim(t) ~= "" then
             return trim(t), trim(a)
         end
     end
@@ -841,6 +841,30 @@ function lib.updateOffsetMap(t, key, value)
   if type(t) ~= "table" or not key or key == "" then return t end
   if value == nil then t[key] = nil else t[key] = tonumber(value) or 0 end
   return t
+end
+
+
+-- Ноты в паузах (instrumental gaps): если разрыв между текущей и следующей
+-- строкой больше порога, показываем маркер паузы вместо зависшей последней.
+function lib.activeOrPause(lines, pos, thresholdMs, markerText)
+  lines = lines or {}
+  thresholdMs = tonumber(thresholdMs) or 5000
+  markerText = (type(markerText) == "string" and markerText ~= "") and markerText or "♪♪♪"
+  local idx = lib.activeIndex(lines, pos)
+  if idx < 1 then return { kind = "line", index = idx } end
+  local nxt = lines[idx + 1]
+  if type(nxt) == "table" and type(nxt.time) == "number" then
+    local gapMs = ((nxt.time or 0) - (lines[idx].time or 0)) * 1000
+    if gapMs >= thresholdMs then
+      return { kind = "pause", index = idx, text = markerText, gapMs = gapMs }
+    end
+  end
+  return { kind = "line", index = idx }
+end
+lib.activeLineOrPause = lib.activeOrPause
+lib.lineOrPause = lib.activeOrPause
+lib.gapMarkerActive = function(lines, pos, thresholdMs)
+  return lib.activeOrPause(lines, pos, thresholdMs).kind == "pause"
 end
 
 return lib
