@@ -450,5 +450,38 @@ do
 end
 
 
+-- ── splitTitleArtist ─────────────────────────────────────────────────────────
+do
+  local t, a = lib.splitTitleArtist("Foo — Bar", "")
+  ok(t == "Bar" and a == "Foo", "splitTitleArtist: empty artist + em dash")
+  local t2, a2 = lib.splitTitleArtist("Foo - Bar", "")
+  ok(t2 == "Bar" and a2 == "Foo", "splitTitleArtist: empty artist + hyphen dash")
+  local t3, a3 = lib.splitTitleArtist("Foo - Bar", "Existing")
+  ok(t3 == "Foo - Bar" and a3 == "Existing", "splitTitleArtist: non-empty artist is not split")
+  local t4, a4 = lib.splitTitleArtist("A - B - C", "")
+  ok(t4 == "B - C" and a4 == "A", "splitTitleArtist: first separator only")
+  local t5, a5 = lib.splitTitleArtist("NoSeparatorHere", "")
+  ok(t5 == "NoSeparatorHere" and a5 == "", "splitTitleArtist: no separator stays intact")
+end
+
+-- ── activeOrPause ───────────────────────────────────────────────────────────
+do
+  local lines = { {time=0, text="a"}, {time=3, text="b"} }
+  local r1 = lib.activeOrPause(lines, 0.5, 5000, nil)
+  ok(r1.kind == "line" and r1.index == 1, "activeOrPause: normal line returns line")
+  local r2 = lib.activeOrPause(lines, 0.5, 1000, nil)
+  ok(r2.kind == "pause" and r2.index == 1 and r2.text == "♪♪♪",
+     "activeOrPause: pause marker on gap > threshold")
+  local r3 = lib.activeOrPause(lines, 0.5, 10000, nil)
+  ok(r3.kind == "line", "activeOrPause: below threshold no pause")
+  local r4 = lib.activeOrPause(lines, 0.5, 3000, nil)
+  ok(r4.kind == "pause", "activeOrPause: gap == threshold is pause")
+  local r5 = lib.activeOrPause(lines, 4, 5000, nil)
+  ok(r5.kind == "line" and r5.index == 2, "activeOrPause: last line tail no pause")
+  local r6 = lib.activeOrPause(lines, 0.5, 1000, "PAUSE")
+  ok(r6.kind == "pause" and r6.text == "PAUSE", "activeOrPause: custom marker text")
+end
+
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
