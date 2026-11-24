@@ -844,20 +844,57 @@ function lib.updateOffsetMap(t, key, value)
 end
 
 
--- Ноты в паузах (instrumental gaps): если разрыв между текущей и следующей
--- строкой больше порога, показываем маркер паузы вместо зависшей последней.
-function lib.activeOrPause(lines, pos, thresholdMs, markerText)
+-- ── ноты в паузах (instrumental gaps) ───────────────────────────────────────
+-- Оценка конца озвучки строки. Словесные метки: последнее слово + средний слот
+-- (как заканчивает заливка в fillProgress). Без меток — оценка по числу слов
+-- текста (≈0.4 с/слово), зажатая в [1.5, 8] с. Конец никогда не позже начала
+-- следующей строки: строка короче спана, маркер не может «съесть» её начало.
+function lib.lineSungEnd(lines, idx, trackEndSec)
+  lines = lines or {}
+  local cur = lines[idx]
+  if type(cur) ~= "table" then return 0 end
+  local startT = tonumber(cur.time) or 0
+  local nxt = lines[idx + 1]
+  local spanEnd = (type(nxt) == "table" and tonumber(nxt.time))
+    or tonumber(trackEndSec)
+  local words = cur.words
+  local sungEnd
+  if type(words) == "table" and #words > 0 then
+    local n = #words
+    local avg = (n > 1) and ((words[n] - words[1]) / (n - 1)) or 0.35
+    sungEnd = words[n] + math.max(0.15, avg)
+  else
+    local count = 0
+    for _ in tostring(cur.text or ""):gmatch("%S+") do count = count + 1 end
+    local est = 0.4 * count
+    if est < 1.5 then est = 1.5 end
+    if est > 8 then est = 8 end
+    sungEnd = startT + est
+  end
+  if spanEnd and sungEnd > spanEnd then sungEnd = spanEnd end
+  return sungEnd
+end
+
+-- Маркер паузы вместо зависшей строки: строка показывается до конца озвучки
+-- (lineSungEnd), дальше до следующей строки идёт хвост. Если хвост >= порога
+-- (thresholdMs выбирает, какую паузу считать инструментальной) — в хвосте
+-- показываем маркер. Хвост последней строки без известного конца трека паузой
+-- не считается: маркер мигал бы в тишине после текста до самого стопа.
+function lib.activeOrPause(lines, pos, thresholdMs, markerText, trackEndSec)
   lines = lines or {}
   thresholdMs = tonumber(thresholdMs) or 5000
   markerText = (type(markerText) == "string" and markerText ~= "") and markerText or "♪♪♪"
+  pos = tonumber(pos) or 0
   local idx = lib.activeIndex(lines, pos)
   if idx < 1 then return { kind = "line", index = idx } end
+  if pos < lib.lineSungEnd(lines, idx, trackEndSec) then
+    return { kind = "line", index = idx }
+  end
   local nxt = lines[idx + 1]
-  if type(nxt) == "table" and type(nxt.time) == "number" then
-    local gapMs = ((nxt.time or 0) - (lines[idx].time or 0)) * 1000
-    if gapMs >= thresholdMs then
-      return { kind = "pause", index = idx, text = markerText, gapMs = gapMs }
-    end
+  local gapEnd = (type(nxt) == "table" and tonumber(nxt.time)) or tonumber(trackEndSec)
+  if gapEnd == nil then return { kind = "line", index = idx } end
+  if gapEnd - lib.lineSungEnd(lines, idx, trackEndSec) >= thresholdMs / 1000 then
+    return { kind = "pause", index = idx, text = markerText }
   end
   return { kind = "line", index = idx }
 end

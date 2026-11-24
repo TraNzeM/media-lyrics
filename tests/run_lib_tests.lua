@@ -464,22 +464,43 @@ do
   ok(t5 == "NoSeparatorHere" and a5 == "", "splitTitleArtist: no separator stays intact")
 end
 
--- ── activeOrPause ───────────────────────────────────────────────────────────
+-- ── lineSungEnd / activeOrPause (маркер паузы в хвосте строки) ──────────────
 do
-  local lines = { {time=0, text="a"}, {time=3, text="b"} }
-  local r1 = lib.activeOrPause(lines, 0.5, 5000, nil)
-  ok(r1.kind == "line" and r1.index == 1, "activeOrPause: normal line returns line")
-  local r2 = lib.activeOrPause(lines, 0.5, 1000, nil)
+  -- Без меток слов строка «поётся» ~0.4 с/слово, зажатое в [1.5, 8] с.
+  local lines = { {time = 0, text = "a b c d e f"}, {time = 20, text = "b"} }
+  local sung = lib.lineSungEnd(lines, 1, nil)
+  ok(sung >= 2.3 and sung <= 2.5, "lineSungEnd: plain line ends at ~0.4 s/word")
+  -- Во время озвучки строки показана сама строка.
+  local r1 = lib.activeOrPause(lines, 1, 5000, nil, nil)
+  ok(r1.kind == "line" and r1.index == 1, "activeOrPause: singing shows the line")
+  -- Хвост паузы >= порога — маркер.
+  local r2 = lib.activeOrPause(lines, sung + 0.5, 5000, nil, nil)
   ok(r2.kind == "pause" and r2.index == 1 and r2.text == "♪♪♪",
-     "activeOrPause: pause marker on gap > threshold")
-  local r3 = lib.activeOrPause(lines, 0.5, 10000, nil)
-  ok(r3.kind == "line", "activeOrPause: below threshold no pause")
-  local r4 = lib.activeOrPause(lines, 0.5, 3000, nil)
-  ok(r4.kind == "pause", "activeOrPause: gap == threshold is pause")
-  local r5 = lib.activeOrPause(lines, 4, 5000, nil)
-  ok(r5.kind == "line" and r5.index == 2, "activeOrPause: last line tail no pause")
-  local r6 = lib.activeOrPause(lines, 0.5, 1000, "PAUSE")
-  ok(r6.kind == "pause" and r6.text == "PAUSE", "activeOrPause: custom marker text")
+     "activeOrPause: gap tail shows the marker")
+  -- Пауза короче порога — строка держится до следующей.
+  local r3 = lib.activeOrPause(lines, sung + 0.5, 30000, nil, nil)
+  ok(r3.kind == "line", "activeOrPause: short gap keeps the line")
+  -- Словесные метки: конец строки = последнее слово + средний слот.
+  local wl = { {time = 10, text = "a b", words = {10.0, 10.4}}, {time = 30, text = "c"} }
+  local wsung = lib.lineSungEnd(wl, 1, nil)
+  ok(wsung >= 10.7 and wsung <= 10.9, "lineSungEnd: word times end after the last word")
+  local r4 = lib.activeOrPause(wl, 12, 5000, nil, nil)
+  ok(r4.kind == "pause", "activeOrPause: word-timed gap shows the marker")
+  -- Конец строки никогда не позже начала следующей (короткий спан).
+  local tight = { {time = 0, text = "one two three four five"}, {time = 1, text = "x"} }
+  ok(lib.lineSungEnd(tight, 1, nil) <= 1, "lineSungEnd: clamped to the next line")
+  -- Кастомный маркер.
+  local r5 = lib.activeOrPause(lines, sung + 0.5, 5000, "PAUSE", nil)
+  ok(r5.kind == "pause" and r5.text == "PAUSE", "activeOrPause: custom marker text")
+  -- Последняя строка: хвост до конца трека >= порога — маркер; без конца трека — строка.
+  local last = { {time = 0, text = "a"} }
+  local r6 = lib.activeOrPause(last, 5, 5000, nil, 20)
+  ok(r6.kind == "pause", "activeOrPause: outro gap with track end is a pause")
+  local r7 = lib.activeOrPause(last, 5, 5000, nil, nil)
+  ok(r7.kind == "line", "activeOrPause: unknown track end keeps the line")
+  -- До первого таймкода маркера нет.
+  local r8 = lib.activeOrPause(lines, -5, 1000, nil, nil)
+  ok(r8.kind == "line", "activeOrPause: before the first line stays a line")
 end
 
 
