@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **"No lyrics found" is no longer reported as "services unreachable".** One slow
+  provider among honest misses (lrcmux times out at 4 s) used to flip the whole
+  result to a scary network error. "Unreachable" now appears only when every
+  provider fails at the transport level.
 - **yt-music metadata.** When MPRIS folds "Artist - Title" into the title with an
   empty artist, the pair is split again (community-plugins#1510).
 - **The bar chip's spectrum meter holds its peak.** Bars rise instantly and decay

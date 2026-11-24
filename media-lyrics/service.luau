@@ -829,7 +829,10 @@ local function loadLyricsForTrack(artist, title, album, durationSec, key, embedd
       if not acceptAndCache(stash.provider, stash.synced, stash.plain) then
         finishEmpty()
       end
-    elseif isError then
+    elseif isError and cleanMisses == 0 then
+      -- "unreachable" only when EVERY provider failed at the transport level.
+      -- One slow provider (lrcmux times out at 4 s) among honest misses must
+      -- report the truthful "No lyrics found" (VM test 2026-11-25).
       finishError(noctalia.tr("service.lyrics-unreachable"))
     else
       finishEmpty()
@@ -839,9 +842,14 @@ local function loadLyricsForTrack(artist, title, album, durationSec, key, embedd
   local order = lyrics_lib.sourceOrder(noctalia.getConfig("source_order"))
   local stageIdx = 0
   local netErrors = 0
+  local cleanMisses = 0
   local function runStage(stash, isError)
     if gen ~= fetchGeneration then return end
-    if isError then netErrors = netErrors + 1 end
+    if isError then
+      netErrors = netErrors + 1
+    elseif stageIdx > 0 then
+      cleanMisses = cleanMisses + 1
+    end
     -- Fast-fail: two transport failures on an empty stash mean the network is
     -- down; stop chaining (one dead host alone must not abort: the next
     -- provider may answer).
@@ -1184,8 +1192,11 @@ end
 
 -- Plain-fields contract: title/artist split, seconds-based units accepted.
 local function applyPlayer(n)
-    local title = n.title or ""
-    local artist = n.artist or ""
+    -- yt-music folds "Artist - Title" into xesam:title with an empty artist.
+    -- Split CENTRALLY so the mediaPlayer() path — which hands plain fields over
+    -- directly, bypassing normalizeBusctlFields — gets the same treatment
+    -- (VM test 2026-11-25: the panel showed the folded pair unsplit).
+    local title, artist = lyrics_lib.splitTitleArtist(n.title or "", n.artist or "")
     local album = n.album or ""
     local rawArtUrl = n.artUrl or ""
     local playing = n.playing == true
