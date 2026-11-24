@@ -1153,8 +1153,12 @@ end
 -- the service re-sets noctalia.state("media") on every poll, and watch()
 -- fires per publish. So the marquee clock MUST tick inside the media watch,
 -- using the wall-clock delta between publishes.
+local keyRepeatTick -- forward-declared: the key-repeat machinery lives below
 noctalia.state.watch("media", function(value)
   local now = nowMs()
+  -- Drive the held-key repeat off the PUBLISH clock too (see keyRepeatTick):
+  -- frame ticks are not guaranteed for panels on every compositor.
+  if keyRepeatTick then keyRepeatTick() end
   if lastSnapMs > 0 then
     local deltaSec = (now - lastSnapMs) / 1000
     -- clamp: a long gap (panel closed / track change pause) must not
@@ -1308,7 +1312,12 @@ function onKey(chord, pressed, repeated)
   end
 end
 
-function onFrameTick(_deltaMs)
+-- One repeat clock for BOTH tick sources: onFrameTick where the host delivers
+-- frames (niri renders continuously) and the media watch, which fires on every
+-- service publish (~150 ms) regardless of compositor frame pacing — Umbriel
+-- renders on demand and never ticked the panel at all (VM test 2026-11-25: a
+-- 1.2 s hold produced a single step). heldNextAt makes sharing safe.
+keyRepeatTick = function()
   if not heldChord then
     stopKeyRepeat()
     return
@@ -1324,6 +1333,10 @@ function onFrameTick(_deltaMs)
     heldNextAt = now + REPEAT_INTERVAL_MS
     dispatchKey(heldChord)
   end
+end
+
+function onFrameTick(_deltaMs)
+  keyRepeatTick()
 end
 
 function onClose()

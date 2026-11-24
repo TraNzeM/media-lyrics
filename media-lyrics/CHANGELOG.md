@@ -22,7 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Track-position ring in the mini panel** (`ui.ring`, plugin API 55). Shells
   without `ui.ring` keep the text-only layout.
 - **Held keys repeat.** Holding `Left`/`Right` (offset) or `Up`/`Down` (cursor) steps
-  continuously (400 ms delay, then 80 ms). Forward-compatible with the native key
+  continuously (400 ms delay, then 80 ms). The repeat clock runs off the media
+  publish ticks AND frame ticks (verified live on niri and Umbriel).
+  Forward-compatible with the native key
   repeat of plugin API 57 (`onKey`'s third `repeated` argument).
 
 ### Fixed
