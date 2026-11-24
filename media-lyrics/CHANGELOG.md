@@ -6,6 +6,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The shell's offline mode is respected.** With `offline_mode` on, the plugin stops
+  asking the online providers (lrcmux / LRCLIB / NetEase) and works from the cache,
+  the sidecar `.lrc`, the local folder and the embedded text only. The surfaces show
+  "Offline" instead of "No lyrics found".
+- **Pause marker (instrumental gaps).** After a line's sung end, a long gap to the
+  next line shows a marker (`♪♪♪` by default) instead of a stale lyric. Settings:
+  `pause_marker`, `pause_marker_text`, `pause_gap_ms`. Applies to the panel, the mini
+  panel and the desktop widget.
+- **Notifications with actions.** When the lookup fails or finds nothing, a toast
+  offers "Retry" and "Show cache" (plugin API 56 buttons; older shells get a plain
+  toast). One toast per track per event type.
+- **Track-position ring in the mini panel** (`ui.ring`, plugin API 55). Shells
+  without `ui.ring` keep the text-only layout.
+- **Held keys repeat.** Holding `Left`/`Right` (offset) or `Up`/`Down` (cursor) steps
+  continuously (400 ms delay, then 80 ms). Forward-compatible with the native key
+  repeat of plugin API 57 (`onKey`'s third `repeated` argument).
+
+### Fixed
+
+- **yt-music metadata.** When MPRIS folds "Artist - Title" into the title with an
+  empty artist, the pair is split again (community-plugins#1510).
+- **The bar chip's spectrum meter holds its peak.** Bars rise instantly and decay
+  slowly, so a beat stays visible instead of vanishing on the next frame.
+
 ## [1.1.0] — 2026-11-23
 
 ### Added

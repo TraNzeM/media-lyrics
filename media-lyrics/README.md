@@ -156,7 +156,9 @@ The panel shows the active MPRIS player automatically; when nothing is playing i
 - **Player-agnostic.** Reads MPRIS directly via Noctalia's D-Bus aggregator — works with any player, not tied to a specific app.
 - **A real panel, not a 1–3 line bar widget.** Full-screen-height carousel with 9–16 visible lines (per size preset) keeps whole verses in view.
 - **Overflow handled properly.** Long titles get a marquee, single-line sanitizer strips embedded newlines, integer button heights prevent glyph overlap.
-- **Offline-friendly.** LRCLIB responses are cached; local `.lrc` files work without network at all.
+- **Offline-friendly.** LRCLIB responses are cached; local `.lrc` files work without network at all. The shell's `offline_mode` is respected: with it on, no online lookup is even attempted.
+- **Pause marker.** During long instrumental gaps the lyric line is replaced by `♪♪♪` (configurable text and gap threshold) instead of hanging stale.
+- **Tells you when the lookup failed.** A notification offers "Retry" and "Show cache" (Noctalia with plugin API 56; older shells get a plain toast).
 - **Also a desktop widget.** The same view can live on the wallpaper and the lockscreen, where a panel cannot.
 
 ## Settings
@@ -193,6 +195,9 @@ host's and is edited in Noctalia's desktop-widget editor.
 || `source_order` | `string` | `lrcmux, lrclib, netease` | Which online provider is asked first — write `netease, lrclib` to prefer NetEase. Known ids: `lrcmux`, `lrclib`, `netease`. An id left out keeps its default place at the end, so a partial list never drops a provider. |
 | `player_allowlist` | `string` | *(empty)* | Comma-separated identity/bus-name substrings; when set, only matching players are shown (e.g. `spotify, mpd`). |
 | `player_blocklist` | `string` | *(empty)* | Comma-separated substrings of players to exclude (e.g. `firefox` to ignore a browser's MPRIS). |
+| `pause_marker` | `bool` | `true` | Replace the lyric line with a marker during long instrumental pauses (synced lyrics only). |
+| `pause_marker_text` | `string` | `♪♪♪` | Marker text shown during instrumental pauses. |
+| `pause_gap_ms` | `int` | `5000` | Gap between the line's sung end and the next line (ms, 500–60000) that counts as an instrumental pause. |
 
 ## IPC
 

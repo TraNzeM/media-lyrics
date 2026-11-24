@@ -302,13 +302,54 @@ local function acceptLyrics(provider, synced, plain, key)
   return true
 end
 
-local function finishEmpty()
+-- Shell offline switch (`shell.offline_mode`): блокируем сетевые обращения к
+-- провайдерам текстов. Кэш, sidecar .lrc и embedded-тексты работают как обычно.
+local function offlineMode()
+  local ok, v = pcall(function() return noctalia.getSetting("shell.offline_mode") end)
+  return ok and v == true
+end
+
+-- Уведомление «текст не найден / ошибка» с кнопками (plugin_api 56): Retry
+-- повторяет lookup текущего трека, «Показать кэш» открывает каталог данных.
+-- Анти-спам: одно уведомление на трек и тип события — плейлист неизвестных
+-- треков не должен засыпать тостами.
+local notified = {}
+local function notifyLookup(kind, isErr, body)
+  local key = tostring(currentTrackKey or "")
+  if key == "" or trim(snapshot.title or "") == "" then return end
+  local stamp = key .. "|" .. kind
+  if notified[stamp] then return end
+  notified[stamp] = true
+  local opts = {
+    actions = {
+      { id = "retry", label = noctalia.tr("notify.retry") },
+      { id = "reveal", label = noctalia.tr("notify.reveal-cache") },
+    },
+    onAction = "onLyricsNotifyAction",
+    context = key,
+  }
+  -- pcall: у хостов без API 56 options с кнопками отвергаются — тогда хотим
+  -- обычное уведомление вместо молчаливого отказа.
+  pcall(function()
+    if isErr then
+      noctalia.notifyError(noctalia.tr("notify.unreachable-title"), body, opts)
+    else
+      noctalia.notify(noctalia.tr("notify.no-lyrics-title"), body, opts)
+    end
+  end)
+end
+
+-- quiet: трек без названия — не lookup-неудача, тост не нужен.
+local function finishEmpty(quiet)
   snapshot.lyrics = {}
   snapshot.lyricsStatus = "empty"
   snapshot.lyricsProvider = ""
   snapshot.synced = false
   snapshot.lyricsError = ""
   publish()
+  if not quiet then
+    notifyLookup("empty", false, noctalia.tr("notify.no-lyrics-body"))
+  end
 end
 
 local function finishError(msg)
@@ -318,6 +359,18 @@ local function finishError(msg)
   snapshot.synced = false
   snapshot.lyricsError = msg
   publish()
+  notifyLookup("error", true, tostring(msg or ""))
+end
+
+-- Offline: локальные источники ничего не дали, сеть выключена шеллом. Отдельный
+-- статус, чтобы поверхности показали «Offline», а не «No lyrics found».
+local function finishOffline()
+  snapshot.lyrics = {}
+  snapshot.lyricsStatus = "offline"
+  snapshot.lyricsProvider = ""
+  snapshot.synced = false
+  snapshot.lyricsError = ""
+  publish()
 end
 
 -- Per-word times make the karaoke sweep track the voice. When the text on
@@ -325,6 +378,8 @@ end
 -- swap it in ONLY when the lyrics match line for line: the text the configured
 -- provider gave is never swapped for another variant.
 local function tryWordUpgrade(artist, title, album, durationSec, key, gen, shownSynced)
+  -- Offline: апгрейд до word-timed копии — сетевой запрос (lrcmux).
+  if offlineMode() then return end
   noctalia.runAsync({ "curl", "-sSf", "-m", "4", "--connect-timeout", "2", "-4",
     lrcmuxUrl(artist, title, album, durationSec) }, function(res)
     if gen ~= fetchGeneration or res.exitCode ~= 0 then return end
@@ -410,7 +465,7 @@ local function loadLyricsForTrack(artist, title, album, durationSec, key, embedd
   armLoadWatchdog(gen)
 
   if trim(title) == "" then
-    finishEmpty()
+    finishEmpty(true)
     return
   end
 
@@ -792,7 +847,13 @@ local function loadLyricsForTrack(artist, title, album, durationSec, key, embedd
       finalSettle(stash, isError)
     end
   end
-  runStage(nil, false)
+  -- Offline: локальные источники (sidecar/каталог/embedded/кэш) уже отработали
+  -- выше — дальше только сеть, её offline_mode шелла и запрещает.
+  if offlineMode() then
+    finishOffline()
+  else
+    runStage(nil, false)
+  end
 end
 
 local function invalidateLyrics()
@@ -1337,7 +1398,10 @@ noctalia.state.watch("panel_req", function(value)
   elseif value.action == "openLyricChoices" then
     -- User opened the lyrics-variant picker: fetch LRCLIB search candidates
     -- on demand and publish the list without touching the playing lyrics.
-    openLyricChoices()
+    -- Offline: кандидаты приходят только из сети — искать нечего.
+    if not offlineMode() then
+      openLyricChoices()
+    end
   elseif value.action == "adjustOffset" then
     -- per-track offset: delta ms (or reset to global). Rebuild timeline.
     local key = snapshotKey()
@@ -1361,6 +1425,25 @@ noctalia.state.watch("panel_req", function(value)
     pendingRepaint = true
   end
 end)
+
+-- Обработчик кнопок уведомления (plugin_api 56 зовёт по имени глобала, имя
+-- переживает hot reload). Retry повторяет lookup того же трека и снимает
+-- анти-спам метки, чтобы после ручного повтора новая неудача снова сообщила.
+function onLyricsNotifyAction(id, ctx)
+  if id == "retry" then
+    if tostring(ctx or "") == tostring(currentTrackKey or "")
+      and trim(snapshot.title or "") ~= "" then
+      notified[currentTrackKey .. "|empty"] = nil
+      notified[currentTrackKey .. "|error"] = nil
+      local key = snapshotKey()
+      loadLyricsForTrack(snapshot.artist, snapshot.title, snapshot.album, snapshot.lengthSec, key,
+        (embeddedCacheKey == key) and embeddedCache or "")
+    end
+  elseif id == "reveal" then
+    -- pcall: openPath/revealPath требуют plugin_api 56.
+    pcall(function() noctalia.revealPath(noctalia.pluginDataDir()) end)
+  end
+end
 
 -- ============================= lifecycle =============================
 

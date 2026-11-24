@@ -13,6 +13,7 @@
     "now-playing": "NOW PLAYING",
     "offset": "Offset",
     "offset-hint": "Lyric timing offset. -/+ shift by 100 ms, reset restores the global setting.",
+    "offline": "Offline — network lyrics are off",
     "reload-lyrics": "Reload lyrics",
     "synced": "synced",
     "unsynced": "unsynced",
@@ -22,6 +23,13 @@
     "cache": "Cache",
     "embedded": "Embedded",
     "local": "Local"
+  },
+  "notify": {
+    "no-lyrics-title": "Lyrics not found",
+    "no-lyrics-body": "No lyrics found for this track yet.",
+    "unreachable-title": "Lyrics lookup failed",
+    "retry": "Retry",
+    "reveal-cache": "Show cache"
   },
   "service": {
     "lyrics-unreachable": "Lyrics services unreachable (network error)"
@@ -114,6 +122,18 @@
     "offset_ms": {
       "description": "Shift lyric timing in milliseconds (range -2000 to 2000). Positive values show lines earlier, negative values later.",
       "label": "Lyrics offset (ms)"
+    },
+    "pause_gap_ms": {
+      "description": "Gap between lyric lines (ms) that counts as an instrumental pause.",
+      "label": "Pause gap (ms)"
+    },
+    "pause_marker": {
+      "description": "Replace the lyric line with a marker during long instrumental pauses.",
+      "label": "Pause marker"
+    },
+    "pause_marker_text": {
+      "description": "Marker text shown during instrumental pauses.",
+      "label": "Pause marker text"
     },
     "panel_size": {
       "description": "Size preset of the lyrics panel: compact (440), medium (520), large (640). The bar widget and control-center tile open this preset.",
