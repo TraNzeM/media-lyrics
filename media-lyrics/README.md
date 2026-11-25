@@ -158,7 +158,6 @@ The panel shows the active MPRIS player automatically; when nothing is playing i
 - **Overflow handled properly.** Long titles get a marquee, single-line sanitizer strips embedded newlines, integer button heights prevent glyph overlap.
 - **Offline-friendly.** LRCLIB responses are cached; local `.lrc` files work without network at all. The shell's `offline_mode` is respected: with it on, no online lookup is even attempted.
 - **Pause marker.** During long instrumental gaps the lyric line is replaced by `♪♪♪` (configurable text and gap threshold) instead of hanging stale.
-- **Tells you when the lookup failed.** A notification offers "Retry" and "Show cache" (Noctalia with plugin API 56; older shells get a plain toast).
 - **Also a desktop widget.** The same view can live on the wallpaper and the lockscreen, where a panel cannot.
 
 ## Settings

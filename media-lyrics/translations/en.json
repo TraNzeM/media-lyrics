@@ -24,13 +24,6 @@
     "embedded": "Embedded",
     "local": "Local"
   },
-  "notify": {
-    "no-lyrics-title": "Lyrics not found",
-    "no-lyrics-body": "No lyrics found for this track yet.",
-    "unreachable-title": "Lyrics lookup failed",
-    "retry": "Retry",
-    "reveal-cache": "Show cache"
-  },
   "service": {
     "lyrics-unreachable": "Lyrics services unreachable (network error)"
   },

@@ -309,57 +309,13 @@ local function offlineMode()
   return ok and v == true
 end
 
--- Уведомление «текст не найден / ошибка» с кнопками (plugin_api 56): Retry
--- повторяет lookup текущего трека, «Показать кэш» открывает каталог данных.
--- Анти-спам: одно уведомление на трек и тип события — плейлист неизвестных
--- треков не должен засыпать тостами.
-local notified = {}
-local function notifyLookup(kind, isErr, body)
-  local key = tostring(currentTrackKey or "")
-  if key == "" or trim(snapshot.title or "") == "" then return end
-  local stamp = key .. "|" .. kind
-  if notified[stamp] then return end
-  notified[stamp] = true
-  local opts = {
-    actions = {
-      { id = "retry", label = noctalia.tr("notify.retry") },
-      { id = "reveal", label = noctalia.tr("notify.reveal-cache") },
-    },
-    onAction = "onLyricsNotifyAction",
-    context = key,
-  }
-  -- Старые шеллы без API 56 могут отвергнуть options с кнопками: первый вызов
-  -- пробуем с кнопками, при отказе повторяем обычный тост — пользователь всё
-  -- равно должен узнать, что текст не найден.
-  local ok = pcall(function()
-    if isErr then
-      noctalia.notifyError(noctalia.tr("notify.unreachable-title"), body, opts)
-    else
-      noctalia.notify(noctalia.tr("notify.no-lyrics-title"), body, opts)
-    end
-  end)
-  if not ok then
-    pcall(function()
-      if isErr then
-        noctalia.notifyError(noctalia.tr("notify.unreachable-title"), body)
-      else
-        noctalia.notify(noctalia.tr("notify.no-lyrics-title"), body)
-      end
-    end)
-  end
-end
-
--- quiet: трек без названия — не lookup-неудача, тост не нужен.
-local function finishEmpty(quiet)
+local function finishEmpty()
   snapshot.lyrics = {}
   snapshot.lyricsStatus = "empty"
   snapshot.lyricsProvider = ""
   snapshot.synced = false
   snapshot.lyricsError = ""
   publish()
-  if not quiet then
-    notifyLookup("empty", false, noctalia.tr("notify.no-lyrics-body"))
-  end
 end
 
 local function finishError(msg)
@@ -369,7 +325,6 @@ local function finishError(msg)
   snapshot.synced = false
   snapshot.lyricsError = msg
   publish()
-  notifyLookup("error", true, tostring(msg or ""))
 end
 
 -- Offline: локальные источники ничего не дали, сеть выключена шеллом. Отдельный
@@ -475,7 +430,7 @@ local function loadLyricsForTrack(artist, title, album, durationSec, key, embedd
   armLoadWatchdog(gen)
 
   if trim(title) == "" then
-    finishEmpty(true)
+    finishEmpty()
     return
   end
 
@@ -1446,25 +1401,6 @@ noctalia.state.watch("panel_req", function(value)
     pendingRepaint = true
   end
 end)
-
--- Обработчик кнопок уведомления (plugin_api 56 зовёт по имени глобала, имя
--- переживает hot reload). Retry повторяет lookup того же трека и снимает
--- анти-спам метки, чтобы после ручного повтора новая неудача снова сообщила.
-function onLyricsNotifyAction(id, ctx)
-  if id == "retry" then
-    if tostring(ctx or "") == tostring(currentTrackKey or "")
-      and trim(snapshot.title or "") ~= "" then
-      notified[currentTrackKey .. "|empty"] = nil
-      notified[currentTrackKey .. "|error"] = nil
-      local key = snapshotKey()
-      loadLyricsForTrack(snapshot.artist, snapshot.title, snapshot.album, snapshot.lengthSec, key,
-        (embeddedCacheKey == key) and embeddedCache or "")
-    end
-  elseif id == "reveal" then
-    -- pcall: openPath/revealPath требуют plugin_api 56.
-    pcall(function() noctalia.revealPath(noctalia.pluginDataDir()) end)
-  end
-end
 
 -- ============================= lifecycle =============================
 

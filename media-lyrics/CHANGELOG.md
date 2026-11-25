@@ -16,9 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   next line shows a marker (`♪♪♪` by default) instead of a stale lyric. Settings:
   `pause_marker`, `pause_marker_text`, `pause_gap_ms`. Applies to the panel, the mini
   panel and the desktop widget.
-- **Notifications with actions.** When the lookup fails or finds nothing, a toast
-  offers "Retry" and "Show cache" (plugin API 56 buttons; older shells get a plain
-  toast). One toast per track per event type.
 - **Track-position ring in the mini panel** (`ui.ring`, plugin API 55). Shells
   without `ui.ring` keep the text-only layout.
 - **Held keys repeat.** Holding `Left`/`Right` (offset) or `Up`/`Down` (cursor) steps
