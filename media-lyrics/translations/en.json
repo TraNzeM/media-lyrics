@@ -78,7 +78,7 @@
       "label": "Show album art"
     },
     "desktop_width": {
-      "description": "Content width in logical pixels. Keep the editor box on auto (0) so the surface hugs the content.",
+      "description": "Content width in logical pixels. Auto-size mode only: with a fixed box in the widget editor the box width wins and this value is ignored.",
       "label": "Widget width"
     },
     "desktop_word_sweep": {
