@@ -1400,6 +1400,9 @@ noctalia.state.watch("panel_req", function(value)
     -- can be re-opened and the variant switched again at any time.
     applyLyricVariant(tonumber(value.index) or 0)
   elseif value.action == "exportLrc" then
+    -- Save the current lyrics as a .lrc file: sidecar next to a local audio
+    -- file, otherwise the configured folder / the plugin data dir. An
+    -- existing .lrc is never overwritten (the owner's file wins).
     local lines = snapshot.lyrics or {}
     local body = lyrics_lib.serializeLrc(lines)
     local localDir = noctalia.getConfig("local_lyrics_dir")
@@ -1414,16 +1417,31 @@ noctalia.state.watch("panel_req", function(value)
         local feok = pcall(function() fe = noctalia.fileExists(path) end)
         if feok and fe == true then exists = true end
       end
+      -- "Show in folder" button: plugin_api 56 calls the handler by its global
+      -- name (a closure in `options` is not callable across the host boundary).
+      -- Old shells reject action options - the first call tries with buttons,
+      -- the retry falls back to a plain toast (same pattern as 19e06b7).
+      local opts = {
+        actions = {
+          { id = "reveal", label = noctalia.tr("export.show-in-folder") },
+        },
+        onAction = "onExportNotifyAction",
+        context = path,
+      }
+      local function toast(trkey)
+        local okn = pcall(function() noctalia.notify(noctalia.tr(trkey), path, opts) end)
+        if not okn then
+          pcall(function() noctalia.notify(noctalia.tr(trkey), path) end)
+        end
+      end
       if exists then
-        pcall(function() noctalia.notify(noctalia.tr("export.already-exists"), path) end)
+        toast("export.already-exists")
       else
         local wok = pcall(function() noctalia.writeFile(path, body) end)
         if wok then
-          local fn = noctalia.revealPath
-          if type(fn) ~= "function" then fn = noctalia.openPath end
-          if type(fn) == "function" then pcall(fn, path) else
-            pcall(function() noctalia.notify("export.saved", path) end)
-          end
+          toast("export.success")
+        else
+          pcall(function() noctalia.notify(noctalia.tr("export.error"), path) end)
         end
       end
     end
@@ -1434,6 +1452,16 @@ noctalia.state.watch("panel_req", function(value)
     pendingRepaint = true
   end
 end)
+
+-- Обработчик кнопки "Show in folder" у export-уведомлений (plugin_api 56
+-- зовёт по имени глобала, имя переживает hot reload).
+function onExportNotifyAction(id, ctx)
+  if id == "reveal" and type(ctx) == "string" and ctx ~= "" then
+    local fn = noctalia.revealPath
+    if type(fn) ~= "function" then fn = noctalia.openPath end
+    if type(fn) == "function" then pcall(fn, ctx) end
+  end
+end
 
 -- ============================= lifecycle =============================
 

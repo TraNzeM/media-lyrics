@@ -739,11 +739,13 @@ function lib.parseMediaPlayerResponse(resp)
   local canGoNext = (g("canGoNext", "can_go_next") == nil) and true or (g("canGoNext", "can_go_next") == true)
   local canGoPrev = (g("canGoPrev", "can_go_previous") == nil) and true or (g("canGoPrev", "can_go_previous") == true)
   local artUrl = g("artUrl", "art_url", "art", "mpris:artUrl", "artUrlMs") or ""
+  local trackUrl = g("trackUrl", "track_url", "url", "xesam:url", "xesamUrl") or ""
   return {
     title = tostring(title),
     artist = tostring(artist),
     album = tostring(album),
     artUrl = tostring(artUrl),
+    trackUrl = tostring(trackUrl),
     lengthSec = lengthSec,
     posSec = posSec,
     playing = playing,

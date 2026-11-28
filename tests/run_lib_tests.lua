@@ -137,6 +137,12 @@ do
     "caps: unknown -> enabled (optimistic transport)")
   local q = lib.parseMediaPlayerResponse({ title = "T", canGoNext = false, canGoPrev = false })
   ok(q.canGoNext == false and q.canGoPrev == false, "caps: explicit false is respected")
+  local u = lib.parseMediaPlayerResponse({ title = "T", url = "file:///music/Song.mp3" })
+  ok(u.trackUrl == "file:///music/Song.mp3", "parse: url alias lands in trackUrl")
+  local u2 = lib.parseMediaPlayerResponse({ title = "T", ["xesam:url"] = "file:///a%20b/S.mp3" })
+  ok(u2.trackUrl == "file:///a%20b/S.mp3", "parse: xesam:url alias lands in trackUrl")
+  local u3 = lib.parseMediaPlayerResponse({ title = "T" })
+  ok(u3.trackUrl == "", "parse: missing url stays empty string")
 end
 
 -- ── source guard: singleLine must use REAL escapes ─────────────────────────
