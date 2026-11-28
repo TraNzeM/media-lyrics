@@ -22,7 +22,22 @@ without naming them), and design decisions worth remembering.
 - [ ] **Musixmatch / Spotify lyric sources** — the remaining network sources;
       both need API keys or OAuth tokens, so they can only ship as an opt-in
       "bring your own key" setting. (Every no-auth source we know of is done —
-      see the checked entries below.)
+      see the checked entries below.) Reinforced by the 2026-11-28 ecosystem
+      pass: a community fetch-helper plugin exists that proxies such APIs
+      through its daemon — optionally delegate to it instead of embedding
+      more HTTP clients here.
+- [ ] **Album cover as a dimmed panel background** — a competitor's lyric
+      plugin renders the album art blurred behind the lyrics panel. Our cover
+      art already arrives in the snapshot; candidate for the panel header
+      area. Effort M; watch the 25 ms render budget (blur is host-side).
+- [ ] **Cover `fit` modes (host 5.5/5.6)** — the host added `fit` modes for
+      images (`fill`/`contain`/…) and a `follow` default layer for floating
+      panels. Feature-detect and switch the cover from our crop behaviour to
+      `contain` so non-square art is not cut. Effort S.
+- [ ] **Reorderable `source_order` (lyric source priority)** — **DROPPED
+      (2026-11-28)**: closed by a host limitation found while designing the
+      settings UI. Revisit only if the host exposes list reordering to
+      plugins at our API floor (`plugin_api = 51`).
 - [ ] **Sweep animations for the active line (plugin_api 52 transforms)** —
       deferred on purpose: the carousel render is static per frame and a
       transform-driven sweep needs its own budget pass (the 25 ms callback cap);
@@ -135,6 +150,9 @@ Hard-won facts about the host, kept here so they are not re-discovered.
 
 Analysis performed 2026-09-01 against 4 published lyric/media plugins. Each
 idea below is tagged with effort (S/M/L) and fit for our architecture.
+Second pass 2026-11-28 (5 published plugins + host 5.5/5.6 releases): its
+outcomes live in the To Do list (cover background, cover `fit` modes,
+fetch-helper note) and the 5.6.0 pitfalls section.
 
 ### Lyric sources & parsing
 
@@ -215,6 +233,30 @@ idea below is tagged with effort (S/M/L) and fit for our architecture.
 - **A hyphen inside a Lua pattern is a QUANTIFIER, not a literal** (`ml-scen`
   matches `mscen`/`mlscen`, never `ml-scen`). Escape it: `ml%-scen`. Same class
   of trap as `%r`/`%n` above; it cost a red test run.
+
+## Host behaviour worth remembering (verified on Noctalia 5.6.0)
+
+- **Luau has no `goto` and no labels.** `luac -p` (PUC-Lua) accepts syntax the
+  host's Luau parser rejects at load time — the plugin then fails to load with
+  one log line and no other symptom (`serializeLrc` cost an hour that way).
+  The test harness now greps for `goto `/`::label::` as a guard.
+- **`ui.fillLabel` has no `maxLines`.** Unknown node props are ignored and
+  warn on every render — 200 ms × every row floods `noctalia.log` and buries
+  real warnings. Match props to the host node docs before adding them.
+- **A duplicate plugin id shadows the dev copy.** A built-in `community` git
+  source may publish the same `author/plugin` id; the daemon loads the
+  manifest from `~/.local/state/noctalia/plugins/materialized/<source>/<plugin>/`
+  while the file-watcher hot-reloads entry scripts from the dev tree — stale
+  manifest (settings UI shows old settings) next to fresh code. The
+  `community` source cannot be removed over IPC ("built-in plugin sources").
+  Fix: copy the dev tree over the materialized export, then `plugins disable`
+  + `enable`; a later `plugins update` re-exports the stale catalog copy, so
+  re-copy after it. Symptom to recognize: `loaded plugin … (N entries)` with
+  N lower than the manifest's entry count.
+- **Change plugin settings through `noctalia msg config-set`, not by editing
+  `settings.toml`** — the daemon rewrites that file and clobbers external
+  edits. Path form: `config-set 'plugin_settings."author/plugin".key' value`.
+  Settings are re-read per call in our service, so toggles apply live.
 
 ## Architecture
 
