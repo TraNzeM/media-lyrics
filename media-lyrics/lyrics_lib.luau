@@ -931,38 +931,41 @@ function lib.serializeLrc(lines, mode)
   lines = lines or {}
   local out = {}
   for _, l in ipairs(lines) do
-    if type(l) ~= "table" then goto continue end
-    local text = lib.trim(l.text or "")
-    if text == "" then goto continue end
-    local t = tonumber(l.time)
-    local force = mode
-    local hasWords = type(l.words) == "table" and #l.words > 0
-    if force == "plain" then
-      out[#out+1] = text
-    elseif force == "enhanced" or (force == nil and hasWords) then
-      local ts = lrcTimestamp((t and t >= 0) and t or 0)
-      local toks = {}
-      for w in text:gmatch("%S+") do toks[#toks+1] = w end
-      local words = l.words
-      if not (type(words) == "table" and #words > 0) then
-        out[#out+1] = "[" .. ts .. "]" .. text
-        goto continue
+    -- NOTE: no `goto`/labels here on purpose - Luau (the host) has no goto,
+    -- while plain lua/luac accept it. Guarded nesting instead of `continue`.
+    if type(l) == "table" then
+      local text = lib.trim(l.text or "")
+      if text ~= "" then
+        local t = tonumber(l.time)
+        local force = mode
+        local hasWords = type(l.words) == "table" and #l.words > 0
+        if force == "plain" then
+          out[#out+1] = text
+        elseif force == "enhanced" or (force == nil and hasWords) then
+          local ts = lrcTimestamp((t and t >= 0) and t or 0)
+          local toks = {}
+          for w in text:gmatch("%S+") do toks[#toks+1] = w end
+          local words = l.words
+          if not (type(words) == "table" and #words > 0) then
+            out[#out+1] = "[" .. ts .. "]" .. text
+          else
+            local buf = {}
+            local ti = 1
+            for i, w in ipairs(words) do
+              buf[#buf+1] = "<" .. lrcTimestamp(tonumber(w) or 0) .. ">"
+              if toks[ti] then buf[#buf+1] = toks[ti]; ti = ti + 1 end
+              if ti <= #toks then buf[#buf+1] = " " end
+            end
+            local line = "[" .. ts .. "] " .. table.concat(buf):gsub("%s+$","")
+            out[#out+1] = line
+          end
+        elseif t and t >= 0 then
+          out[#out+1] = "[" .. lrcTimestamp(t) .. "]" .. text
+        else
+          out[#out+1] = text
+        end
       end
-      local buf = {}
-      local ti = 1
-      for i, w in ipairs(words) do
-        buf[#buf+1] = "<" .. lrcTimestamp(tonumber(w) or 0) .. ">"
-        if toks[ti] then buf[#buf+1] = toks[ti]; ti = ti + 1 end
-        if ti <= #toks then buf[#buf+1] = " " end
-      end
-      local line = "[" .. ts .. "] " .. table.concat(buf):gsub("%s+$","")
-      out[#out+1] = line
-    elseif t and t >= 0 then
-      out[#out+1] = "[" .. lrcTimestamp(t) .. "]" .. text
-    else
-      out[#out+1] = text
     end
-    ::continue::
   end
   return table.concat(out, "\n")
 end
