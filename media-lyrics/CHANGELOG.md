@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Save the lyrics as a `.lrc` file.** "Save .lrc" in the panel footer writes the
+  loaded lyrics to a `.lrc` file: `Track.lrc` next to the audio file for local
+  tracks, `Artist - Title.lrc` in the local lyrics folder for streams. An existing
+  file is never overwritten — the notification says so and offers **Show in folder**.
+- **Desktop overlay (opt-in).** With `overlay_enabled` on, a full-screen
+  click-through layer draws the current line with the karaoke word fill and up to
+  two following lines (`overlay_lines`) at the bottom, centre or top of the screen
+  (`overlay_anchor`) while a track plays. It hides on pause and stop and never
+  takes the keyboard.
 - **The shell's offline mode is respected.** With `offline_mode` on, the plugin stops
   asking the online providers (lrcmux / LRCLIB / NetEase) and works from the cache,
   the sidecar `.lrc`, the local folder and the embedded text only. The surfaces show

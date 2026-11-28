@@ -27,9 +27,21 @@ without naming them), and design decisions worth remembering.
       deferred on purpose: the carousel render is static per frame and a
       transform-driven sweep needs its own budget pass (the 25 ms callback cap);
       revisit as a self-contained change.
-- [ ] **`ui.ring` position indicator (plugin_api 55)** — waiting on the host
-      release that ships API 55 (main-only as of 2026-11-19, expected in
-      Noctalia 5.6.0).
+- [x] **`ui.ring` position indicator (plugin_api 55)** — DONE in 1.2.0: the mini
+      panel shows a track-position ring beside the text; shells without `ui.ring`
+      keep the text-only layout (Noctalia 5.6.0 ships the API).
+- [x] **Save `.lrc` export** — DONE in 1.2.0: "Save .lrc" in the panel footer
+      writes `Track.lrc` next to a local audio file (path from `xesam:url`) or
+      `Artist - Title.lrc` in `local_lyrics_dir` / the plugin data dir. An
+      existing file is never overwritten; the notification carries a
+      "Show in folder" button (`revealPath`, `openPath` fallback, plain toast on
+      hosts that reject action options).
+- [x] **Desktop overlay** — DONE in 1.2.0: `[[layer]] id="overlay"` full-screen
+      click-through, keyboard-free surface (`layer = "top"`, all anchors,
+      `exclusive_zone = -1`); karaoke word fill + up to 2 following lines,
+      `overlay_anchor` bottom/center/top; the service owns visibility through
+      `noctalia.layer.show/hide` (playing + lyrics present). Watchguard: 3
+      consecutive render errors take the surface down quietly.
 - [x] **Seek on progress-bar click** — the bar is now a `ui.slider`, the same
       control the shell's media tab uses: click to jump, drag to scrub. The
       "blocked" note was right about the mechanism (click handlers report no
@@ -183,6 +195,26 @@ idea below is tagged with effort (S/M/L) and fit for our architecture.
 - **Plugin settings are re-read on plugin restart, not on `config-reload`** —
   values read at parse time (e.g. the lyric timeline) only pick up a new
   offset after `plugins disable` + `enable`.
+- **`[[layer]]` entries are real full-screen surfaces.** Manifest fields:
+  `entry`, `layer` (layer-shell stratum: `bottom`/`top`/`overlay`…), `anchors`
+  (list), `exclusive_zone`, `click_through`, `keyboard`. The entry script gets
+  `update()` ticks (drive with `noctalia.setUpdateInterval(ms)`) and submits its
+  tree through the global `layer.render(node)`. Runtime show/hide lives in ANY
+  entry: `noctalia.layer.show(id)` / `noctalia.layer.hide(id)` (the id is the
+  `[[layer]]` id). Verified live via a merged community plugin that draws a
+  lyric overlay this way (1920×1080 layer, `click_through`, lazy surface).
+- **Notification action buttons** (`noctalia.notify(title, body, opts)`): opts =
+  `{ actions = { { id = "...", label = "..." } }, onAction = "globalFnName",
+  context = <payload> }`. The handler is called BY ITS GLOBAL NAME
+  (`function globalFnName(id, ctx)`) — a Lua closure in opts is not callable
+  across the host boundary. Hosts older than API 56 reject opts: wrap the call
+  in pcall and retry a plain toast (commit 19e06b7 pattern).
+- **`[[setting]] type = "string_list"` exists** (seen in a merged community
+  plugin: `default = []`, per-item add/remove UI). Candidate for a future
+  `source_order` reorderable list (5.6.0 list settings support drag-and-drop).
+- **A hyphen inside a Lua pattern is a QUANTIFIER, not a literal** (`ml-scen`
+  matches `mscen`/`mlscen`, never `ml-scen`). Escape it: `ml%-scen`. Same class
+  of trap as `%r`/`%n` above; it cost a red test run.
 
 ## Architecture
 

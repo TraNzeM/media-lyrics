@@ -23,7 +23,7 @@ The audio-reactive chip, its spectrum driven by the host:
 | Field | Value |
 | --- | --- |
 | ID | `tranzem/media-lyrics` |
-| Entries | Bar widget: `now-playing`; desktop widget: `desktop`; panels: `panel` (medium 520×520), `panel-compact` (440×440), `panel-large` (640×640), `panel-mini` (360×120); service: `service`; shortcut: `toggle` |
+| Entries | Bar widget: `now-playing`; desktop widget: `desktop`; panels: `panel` (medium 520×520), `panel-compact` (440×440), `panel-large` (640×640), `panel-mini` (360×120); service: `service`; shortcut: `toggle`; layer: `overlay` |
 
 ## Requirements
 
@@ -149,6 +149,8 @@ The panel shows the active MPRIS player automatically; when nothing is playing i
 - **Audio-reactive chip** — optional `audio_spectrum` setting: the bar chip draws a live band meter driven by the host's PipeWire monitor.
 - **Tooltips** — transport buttons and the offset block explain themselves on hover. Lyric rows show no tooltip; clicking a row still seeks to that line.
 - **Settings** — lyric timing offset in ms, on-disk cache, local lyrics folder. Translatable UI: strings go through Noctalia's i18n (`noctalia.tr`, English ships in the plugin; other locales via Noctalia Translate).
+- **Save `.lrc` export** — "Save .lrc" in the panel footer writes the loaded lyrics to a `.lrc` file: next to the audio file for local tracks, into the local lyrics folder (or the plugin data directory) for streams. An existing file is never overwritten; the notification offers **Show in folder** (older shells get a plain notification).
+- **Desktop overlay** — opt-in (`overlay_enabled`) full-screen, click-through layer with the current line and its karaoke word fill plus up to two following lines (`overlay_lines`), parked at the bottom, centre or top of the screen (`overlay_anchor`). It shows only while a track with lyrics plays, hides on pause and stop, and never takes the keyboard.
 
 ## Advantages over alternative lyric plugins
 
@@ -191,12 +193,15 @@ host's and is edited in Noctalia's desktop-widget editor.
 | `offset_ms` | `int` | `0` | Shift lyric timing in milliseconds, range **−2000…2000**: positive shows lines earlier, negative later. |
 | `use_cache` | `bool` | `true` | Cache fetched lyrics in the plugin data directory for offline reuse. |
 | `local_lyrics_dir` | `folder` | `~/.local/share/media-lyrics` | Folder with local `.lrc` files named `Artist - Title.lrc`; searched before LRCLIB. |
-|| `source_order` | `string` | `lrcmux, lrclib, netease` | Which online provider is asked first — write `netease, lrclib` to prefer NetEase. Known ids: `lrcmux`, `lrclib`, `netease`. An id left out keeps its default place at the end, so a partial list never drops a provider. |
+| `source_order` | `string` | `lrcmux, lrclib, netease` | Which online provider is asked first — write `netease, lrclib` to prefer NetEase. Known ids: `lrcmux`, `lrclib`, `netease`. An id left out keeps its default place at the end, so a partial list never drops a provider. |
 | `player_allowlist` | `string` | *(empty)* | Comma-separated identity/bus-name substrings; when set, only matching players are shown (e.g. `spotify, mpd`). |
 | `player_blocklist` | `string` | *(empty)* | Comma-separated substrings of players to exclude (e.g. `firefox` to ignore a browser's MPRIS). |
 | `pause_marker` | `bool` | `true` | Replace the lyric line with a marker during long instrumental pauses (synced lyrics only). |
 | `pause_marker_text` | `string` | `♪♪♪` | Marker text shown during instrumental pauses. |
 | `pause_gap_ms` | `int` | `5000` | Gap between the line's sung end and the next line (ms, 500–60000) that counts as an instrumental pause. |
+| `overlay_enabled` | `bool` | `off` | Draw the desktop overlay (full-screen, click-through) while a track with lyrics plays. |
+| `overlay_lines` | `int` | `1` | Lines in the overlay: the current line plus following lines (1–3). |
+| `overlay_anchor` | `select` | `bottom` | Where the overlay sits on screen: `bottom`, `center` or `top`. |
 
 ## IPC
 
