@@ -1179,18 +1179,12 @@ renderImpl = function()
   if lastArt == "" then
     tree = ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, rootKids)
   else
-    -- Cover the WHOLE panel surface, not the content box: a panel (unlike a
-    -- desktop widget) does not clamp a node to the content box, it lets it
-    -- overflow. Sizing the image to M left a host-coloured frame of hostInset
-    -- on every side (the reported black frame). The surface size follows the
-    -- panel_size preset, so compact / medium / large all fill exactly.
     tree = ui.column({ key = "bgwrap", width = M, height = M, gap = 0 }, {
-      ui.image({ key = "bgart", path = lastArt, width = SURF, height = SURF,
+      ui.image({ key = "bgart", path = lastArt, width = M, height = M,
         fit = "cover", radius = T.bgRadius,
-        translateX = -T.hostInset, translateY = -T.hostInset,
         opacity = bgOn and T.bgDim or 0 }),
       ui.column({ key = "bgcontent", width = M, height = M,
-        padding = T.pad, gap = T.gapBand, translateY = -SURF }, rootKids),
+        padding = T.pad, gap = T.gapBand, translateY = -M }, rootKids),
     })
   end
   panel.render(tree)
