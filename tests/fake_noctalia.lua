@@ -3,7 +3,7 @@
 local fake = {}
 
 local function new()
-  return { callbacks = {}, now = 0, killed = {}, callLog = {} }
+  return { callbacks = {}, now = 0, killed = {}, callLog = {}, files = {}, revealCalls = {}, openCalls = {}, notifyCalls = {} }
 end
 
 local function schedule(host, cb, ...)
@@ -71,9 +71,12 @@ function fake.install(payloads)
     expandPath = function(p) return p end,
     pluginDataDir = function() return "/tmp/ml-scen" end,
     mkdirAll = function() end,
-    writeFile = function() end,
-    readFile = function() return nil end,
-    fileExists = function() return false end,
+    writeFile = function(path, content) host.files[path] = content end,
+    readFile = function(path) return host.files[path] end,
+    fileExists = function(path) return host.files[path] ~= nil end,
+    revealPath = function(path) host.revealCalls[#host.revealCalls+1] = path end,
+    openPath = function(path) host.openCalls[#host.openCalls+1] = path end,
+    notify = function(title, body, opts) host.notifyCalls[#host.notifyCalls+1] = { title=title, body=body, opts=opts } end,
     download = function() end,
     setUpdateInterval = function() end,
     string = {

@@ -1394,6 +1394,34 @@ noctalia.state.watch("panel_req", function(value)
     -- snapshot.lyricsCandidates otherwise. The list is kept so the picker
     -- can be re-opened and the variant switched again at any time.
     applyLyricVariant(tonumber(value.index) or 0)
+  elseif value.action == "exportLrc" then
+    local lines = snapshot.lyrics or {}
+    local body = lyrics_lib.serializeLrc(lines)
+    local localDir = noctalia.getConfig("local_lyrics_dir")
+    if type(localDir) == "string" and localDir ~= "" then localDir = noctalia.expandPath(localDir) end
+    local path = lyrics_lib.exportLrcPath("", snapshot.artist, snapshot.title, noctalia.pluginDataDir(), localDir)
+    if path and path ~= "" then
+      local exists = false
+      local okr, raw = pcall(function() return noctalia.readFile(path) end)
+      if okr and type(raw) == "string" and raw ~= "" then exists = true end
+      if not exists then
+        local fe = nil
+        local feok = pcall(function() fe = noctalia.fileExists(path) end)
+        if feok and fe == true then exists = true end
+      end
+      if exists then
+        pcall(function() noctalia.notify("export.already-exists", path) end)
+      else
+        local wok = pcall(function() noctalia.writeFile(path, body) end)
+        if wok then
+          local fn = noctalia.revealPath
+          if type(fn) ~= "function" then fn = noctalia.openPath end
+          if type(fn) == "function" then pcall(fn, path) else
+            pcall(function() noctalia.notify("export.saved", path) end)
+          end
+        end
+      end
+    end
   elseif value.action == "repaint" then
     -- Панель изменила локальный флаг (hover). Публикуем НЕ здесь, а на своём
     -- тике: state.set из pointer-callback не должен перестраивать дерево

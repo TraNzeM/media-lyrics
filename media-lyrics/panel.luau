@@ -1117,6 +1117,9 @@ renderImpl = function()
       -- dropped from layout). An empty label draws nothing but holds the slot.
       ui.label({ key = "footer", text = footerTxt, fontSize = T.fsOverline,
         color = T.footer }),
+      ui.button({ key = "saveLrc", text = noctalia.tr("panel.save-lrc"), fontSize = 11, variant = "ghost",
+        visible = s.hasPlayer == true and #(s.lyrics or {}) > 0,
+        onClick = function() noctalia.state.set("panel_req", { action = "exportLrc" }) end }),
       ui.row({ key = "offsetRow", gap = T.gapMicro, align = "center",
         tooltip = noctalia.tr("panel.offset-hint") }, {
         -- current effective offset, e.g. "Offset +300 ms"; no maxWidth so
