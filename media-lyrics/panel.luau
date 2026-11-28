@@ -73,7 +73,10 @@ local T = {
   lyricActive = "primary",        -- is a ui.slider, which colours itself)
   lyricNear = "on_surface",
   lyricFar = "on_surface_variant",
-  footer = "on_surface_variant/0.7",
+  footer = "on_surface",      -- footer labels match the footer BUTTONS
+                          -- (ghost buttons set no color and take on_surface);
+                          -- the old on_surface_variant/0.7 drowned over the
+                          -- dimmed cover background
   hairline = "outline_variant/0.35",
   emptyState = "on_surface_variant",
 }
@@ -1122,7 +1125,7 @@ renderImpl = function()
       -- with justify=space_between the offset buttons must stay pinned to the
       -- bottom-right even on a track without lyrics (a hidden child can be
       -- dropped from layout). An empty label draws nothing but holds the slot.
-      ui.label({ key = "footer", text = footerTxt, fontSize = T.fsOverline,
+      ui.label({ key = "footer", text = footerTxt, fontSize = 11,
         color = T.footer }),
       ui.button({ key = "saveLrc", text = noctalia.tr("panel.save-lrc"), fontSize = 11, variant = "ghost",
         visible = s.hasPlayer == true and #(s.lyrics or {}) > 0,
@@ -1138,7 +1141,7 @@ renderImpl = function()
           if off > 0 then sign = "+" end
           return ui.label({ key = "offsetValue",
             text = prefix .. " " .. sign .. tostring(off) .. " ms",
-            fontSize = T.fsOverline, color = T.footer, fontWeight = "semibold" })
+            fontSize = 11, color = T.footer, fontWeight = "semibold" })
         end)(),
         ui.button({ key = "offDown (-100)", text = "-", fontSize = 11, variant = "ghost",
           controlSize = "sm", onClick = function()
