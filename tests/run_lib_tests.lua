@@ -205,6 +205,37 @@ do
   end
 end
 
+-- ── pickWidgetBox: our instance out of the host's desktop_widgets config ──
+do
+  local cfg = { widget = {
+    a = { type = "tranzem/media-lyrics:desktop", enabled = true,
+          box_width = 640.0, box_height = 384.0, output = "DP-1",
+          settings = { background_padding = 5 } },
+    b = { type = "noctalia/lyrics:desktop", enabled = true,
+          box_width = 672.0, box_height = 240.0, output = "DP-1" },
+  } }
+  local box = lib.pickWidgetBox(cfg, nil)
+  ok(box ~= nil and box.w == 640 and box.h == 384, "pickWidgetBox: finds our instance, ignores other plugins")
+  ok(box ~= nil and box.pad == 5, "pickWidgetBox: reads background_padding")
+  ok(box ~= nil and box.output == "DP-1", "pickWidgetBox: carries the output")
+  ok(lib.pickWidgetBox(cfg, "DP-1") ~= nil, "pickWidgetBox: preferred output match")
+  ok(lib.pickWidgetBox({ widget = { x = { type = "tranzem/media-lyrics:desktop",
+     box_width = 0, box_height = 0 } } }, nil) == nil, "pickWidgetBox: auto-size box -> nil")
+  ok(lib.pickWidgetBox({ widget = { x = { type = "tranzem/media-lyrics:desktop",
+     enabled = false, box_width = 640, box_height = 384 } } }, nil) == nil, "pickWidgetBox: disabled instance -> nil")
+  ok(lib.pickWidgetBox(nil, nil) == nil, "pickWidgetBox: junk config -> nil")
+  ok(lib.pickWidgetBox({ widget = "nope" }, nil) == nil, "pickWidgetBox: junk widget table -> nil")
+  local neg = lib.pickWidgetBox({ widget = { x = { type = "tranzem/media-lyrics:desktop",
+     box_width = 640, box_height = 384, settings = { background_padding = -9 } } } }, nil)
+  ok(neg ~= nil and neg.pad == 0, "pickWidgetBox: negative padding clamps to 0")
+  local multi = { widget = {
+    one = { type = "tranzem/media-lyrics:desktop", box_width = 600, box_height = 300, output = "HDMI-1" },
+    two = { type = "tranzem/media-lyrics:desktop", box_width = 800, box_height = 400, output = "DP-2" },
+  } }
+  local pref = lib.pickWidgetBox(multi, "DP-2")
+  ok(pref ~= nil and pref.w == 800, "pickWidgetBox: several instances -> focused output wins")
+end
+
 -- ── sanitizePart / lrcIsSynced / charCount ─────────────────────────────────
 ok(lib.sanitizePart("A/B\\C") == "A_B_C", "sanitizePart: slashes -> underscores")
 ok(lib.lrcIsSynced("[00:01.00]x") == true, "lrcIsSynced: true")

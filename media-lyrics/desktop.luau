@@ -254,6 +254,27 @@ local function idleSnapshot()
   }
 end
 
+-- The widget's own box: the desktopWidget.* library has NO size getter (the
+-- host binding exposes render / setWantsSecondTicks / setNeedsFrameTick /
+-- setVisible only), but the widget editor stores box_width / box_height in the
+-- host's `desktop_widgets` config and `noctalia.getSetting` reads it on every
+-- supported host. Cached for a few seconds so frame ticks do not re-read the
+-- config 60x a second; the host rebuilds the entry on settings changes and the
+-- next read picks a resized box up.
+local boxCache, boxAt = nil, 0
+local function widgetBox()
+  local now = os.time()
+  if boxCache ~= nil and (now - boxAt) < 3 then return boxCache or nil end
+  boxAt = now
+  boxCache = false
+  local okCfg, cfg = pcall(function() return noctalia.getSetting("desktop_widgets") end)
+  if okCfg and type(cfg) == "table" then
+    local okOut, outName = pcall(function() return noctalia.focusedOutputName() end)
+    boxCache = lyrics_lib.pickWidgetBox(cfg, okOut and outName or nil) or false
+  end
+  return boxCache or nil
+end
+
 renderImpl = function()
   local showArtist = cfgBool("show_artist", true)
   local showCover = cfgBool("show_cover", true)
@@ -268,6 +289,19 @@ renderImpl = function()
   -- The host card (background + background_padding, edited in the widget editor)
   -- wraps OUTSIDE the content, so the text width is exactly the width setting.
   local textW = width
+
+  -- Fixed-size mode: when the widget editor has a box for this instance, lay
+  -- the tree out at exactly that box (content box = box - 2 * background_padding,
+  -- the padding the host draws around the content). Without a box the widget
+  -- keeps its content-sized layout and no cover background.
+  local box = widgetBox()
+  local bgOn = cfgBool("cover_background", false)
+  if box then
+    -- Header (56 px cover band) + transport + gaps eat ~104 px; never budget
+    -- more lyric rows than the box actually holds.
+    local rowsCap = math.max(1, math.floor((box.h - 2 * box.pad - 104 - 4) / (2 * rowH)))
+    if wantLines > rowsCap then wantLines = rowsCap end
+  end
 
   local live = (type(snap) == "table" and snap.hasPlayer == true)
   local s = live and snap or idleSnapshot()
@@ -508,13 +542,37 @@ renderImpl = function()
   -- background_radius) under the very `background` key a plugin setting would
   -- collide with — that collision is what showed two Background toggles and one
   -- card over another. Draw nothing and let the host pad around the content.
-  local rootProps = { key = "root", gap = 8, align = "start", minWidth = width }
-
-  desktopWidget.render(ui.column(rootProps, {
+  local body = {
     header,
     ui.column({ key = "middle", gap = 3, align = "start" }, midNodes),
     transport,
-  }))
+  }
+
+  local tree
+  if box then
+    local W = box.w - 2 * box.pad
+    local H = box.h - 2 * box.pad
+    local art = type(s.artUrl) == "string" and s.artUrl ~= ""
+      and noctalia.fileExists(s.artUrl) and s.artUrl or nil
+    if art then
+      -- Same stack as the panel: image first (painted below), the content
+      -- column shifted up over it (paint-only translateY, plugin API 52).
+      -- Constant shape; the toggle flips the image's opacity only (`visible`
+      -- would let the host drop the node and collapse the image slot).
+      tree = ui.column({ key = "rootwrap", width = W, height = H, gap = 0 }, {
+        ui.image({ key = "bgart", path = art, width = W, height = H,
+          fit = "cover", radius = 12, opacity = bgOn and 0.35 or 0 }),
+        ui.column({ key = "root", width = W, height = H, gap = 8, align = "start",
+          translateY = -H }, body),
+      })
+    else
+      tree = ui.column({ key = "root", width = W, height = H, gap = 8, align = "start" }, body)
+    end
+  else
+    tree = ui.column({ key = "root", gap = 8, align = "start", minWidth = width }, body)
+  end
+
+  desktopWidget.render(tree)
 end
 
 -- ── lifecycle ───────────────────────────────────────────────────────────────

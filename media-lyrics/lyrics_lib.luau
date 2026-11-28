@@ -1009,4 +1009,36 @@ function lib.overlayVisible(state)
 end
 lib.isOverlayVisible = lib.overlayVisible
 
+-- Pick OUR desktop-widget instance out of the host's `desktop_widgets` config
+-- table. The desktopWidget.* library has no size getter (only render /
+-- setWantsSecondTicks / setNeedsFrameTick / setVisible), so the box comes from
+-- the same config the widget editor writes: box_width / box_height per
+-- instance. Pure and defensive: any surprise -> nil, and the widget keeps its
+-- content-sized layout.
+--   preferredOutput - the focused output's connector name; when several
+--   instances of this widget exist, the one on that output wins.
+function lib.pickWidgetBox(cfg, preferredOutput)
+  if type(cfg) ~= "table" or type(cfg.widget) ~= "table" then return nil end
+  local fallback = nil
+  for _, w in pairs(cfg.widget) do
+    if type(w) == "table"
+      and w.type == "tranzem/media-lyrics:desktop"
+      and w.enabled ~= false then
+      local bw = tonumber(w.box_width) or 0
+      local bh = tonumber(w.box_height) or 0
+      if bw > 0 and bh > 0 then
+        local settings = type(w.settings) == "table" and w.settings or {}
+        local pad = tonumber(settings.background_padding) or 0
+        if pad < 0 then pad = 0 end
+        local box = { w = bw, h = bh, pad = pad, output = w.output }
+        if preferredOutput ~= nil and w.output == preferredOutput then
+          return box
+        end
+        if fallback == nil then fallback = box end
+      end
+    end
+  end
+  return fallback
+end
+
 return lib

@@ -108,17 +108,20 @@ without naming them), and design decisions worth remembering.
       panel still disappears when no panel surface is up. DONE in 0.9.8; available at
       `plugin_api 20`, so no API bump was needed. Live-verified on Noctalia 5.2.0
       together with `onAudioSpectrum` (the audio chip) and node tooltips.
-- [ ] **The desktop widget cannot size itself to its box** — **BLOCKED by host**: the
-      Luau surface for a desktop widget is `render`, `setWantsSecondTicks` and
-      `setNeedsFrameTick` — no entry id and no box size — so `lines` / `width` are
-      per-widget settings instead. A very wide box therefore shows the lyrics as a
-      left-aligned column with unused space to the right. Revisit if the host exposes
-      the box, or the entry id: the plugin could then read its own size out of the
-      widget state itself.
-- [ ] **A narrow box wraps the track title onto two lines**, which makes the header
-      taller — the last place where the widget's height still depends on the track.
-      The host wraps a label that does not fit, and the title cannot be measured
-      before it is laid out.
+- [x] **The desktop widget sizes itself to its box** — SOLVED in 1.3.0. The
+      `desktopWidget.*` binding still has no size getter (render /
+      setWantsSecondTicks / setNeedsFrameTick / setVisible, verified in the host's
+      `plugin_bindings.cpp`), but the widget editor stores `box_width` /
+      `box_height` per instance in the host's `desktop_widgets` config, and
+      `noctalia.getSetting("desktop_widgets")` reads it on every supported host
+      (same route `saved-desktop-widgets` uses). The layout pins to
+      `box - 2 * background_padding`; auto-size boxes (0) keep the content-sized
+      layout.
+- [x] **A narrow box wraps the track title onto two lines**, which made the header
+      taller — MITIGATED in 1.3.0: with a fixed box the tree height is pinned to the
+      box, so the title wrap no longer changes the widget's size. Auto-size mode
+      still grows with the wrapped header (inherent: a label cannot be measured
+      before layout).
 
 ## Host behaviour worth remembering (verified on Noctalia 5.2.0)
 

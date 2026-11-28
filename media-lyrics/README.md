@@ -159,7 +159,7 @@ The panel shows the active MPRIS player automatically; when nothing is playing i
 
   ![Desktop overlay: pause marker between the lines](screenshots/overlay-pause.png)
 
-- **Cover background** — opt-in (`cover_background`): the album art fills the panel behind the interface, dimmed, while the lyrics and controls stay fully readable on top. Cover images everywhere render uncropped, so non-square art is shown whole inside its frame.
+- **Cover background** — opt-in (`cover_background`): the album art fills the panel behind the interface, dimmed, while the lyrics and controls stay fully readable on top. The desktop widget gets the same background when its box has a fixed size. Cover images everywhere render uncropped, so non-square art is shown whole inside its frame.
 
 ## Advantages over alternative lyric plugins
 
@@ -211,7 +211,7 @@ host's and is edited in Noctalia's desktop-widget editor.
 | `overlay_enabled` | `bool` | `off` | Draw the desktop overlay (full-screen, click-through) while a track with lyrics plays. |
 | `overlay_lines` | `int` | `1` | Lines in the overlay: the current line plus following lines (1–3). |
 | `overlay_anchor` | `select` | `bottom` | Where the overlay sits on screen: `bottom`, `center` or `top`. |
-| `cover_background` | `bool` | `off` | Draw the album art dimmed behind the panel content. |
+| `cover_background` | `bool` | `off` | Draw the album art dimmed behind the panel content and the desktop widget (fixed-size box). |
 
 ## IPC
 

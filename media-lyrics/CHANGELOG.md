@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the panel behind the interface, dimmed, with the lyrics and controls on top.
 - **Uncropped album art.** Cover images render without cropping: non-square art
   is shown whole inside its frame (panel, mini panel, desktop widget, bar chip).
+- **Desktop widget follows its box.** The widget reads its own box from the host
+  config — there is no size API — and pins the layout to it: with a fixed size
+  in the widget editor the height no longer jumps when the title wraps, the lyric
+  row budget follows the box, and the cover background works there too.
+  Auto-size mode keeps the content-sized layout.
 
 ### Changed
 
