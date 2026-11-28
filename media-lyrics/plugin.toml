@@ -10,7 +10,7 @@
 
 id = "tranzem/media-lyrics"
 name = "Media Lyrics"
-version = "1.1.0"
+version = "1.2.0"
 # plugin_api = 51: enables follow-layer panels and newer UI.
 plugin_api = 51
 author = "tranzem"
@@ -433,7 +433,43 @@ keyboard_focus = "none"
 dismiss_on_outside_click = false
 persistent = true
 
+# Desktop overlay settings
+[[setting]]
+key = "overlay_enabled"
+type = "bool"
+label_key = "settings.overlay_enabled.label"
+description_key = "settings.overlay_enabled.description"
+default = false
+
+[[setting]]
+key = "overlay_lines"
+type = "int"
+label_key = "settings.overlay_lines.label"
+description_key = "settings.overlay_lines.description"
+default = 1
+min = 1
+max = 3
+
+[[setting]]
+key = "overlay_anchor"
+type = "select"
+label_key = "settings.overlay_anchor.label"
+description_key = "settings.overlay_anchor.description"
+default = "bottom"
+options = [
+  { value = "top", label_key = "settings.overlay_anchor.options.top" },
+  { value = "center", label_key = "settings.overlay_anchor.options.center" },
+  { value = "bottom", label_key = "settings.overlay_anchor.options.bottom" },
+]
+
 # Control-center tile: quick panel open.
 [[shortcut]]
 id = "toggle"
 entry = "shortcut.luau"
+
+# Fullscreen click-through layer for the live lyric overlay.
+[[layer]]
+id = "overlay"
+entry = "desktop.luau"
+click_through = true
+keyboard = "none"

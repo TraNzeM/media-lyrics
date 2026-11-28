@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-11-28
+
 ### Added
 
 - **The shell's offline mode is respected.** With `offline_mode` on, the plugin stops
@@ -34,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   empty artist, the pair is split again (community-plugins#1510).
 - **The bar chip's spectrum meter holds its peak.** Bars rise instantly and decay
   slowly, so a beat stays visible instead of vanishing on the next frame.
+
 
 ## [1.1.0] — 2026-11-23
 

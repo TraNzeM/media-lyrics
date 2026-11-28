@@ -83,6 +83,7 @@ local snapshot = {
   artist = "",
   album = "",
   artUrl = "",
+  trackUrl = "",
   playing = false,
   canSeek = false,
   canGoNext = false,
@@ -423,6 +424,7 @@ local function loadLyricsForTrack(artist, title, album, durationSec, key, embedd
   -- refreshPlayer() ticks must treat this track as UNCHANGED (otherwise every
   -- 500ms tick would invalidate the pending fetch and re-start it forever).
   currentTrackKey = key
+  snapshot.trackUrl = trackUrl or snapshot.trackUrl or ""
   snapshot.lyricsStatus = "loading"
   publish()
 
@@ -995,6 +997,7 @@ local function clearPlayer()
   if snapshot.hasPlayer or snapshot.title ~= "" then
     snapshot.hasPlayer = false
     snapshot.title, snapshot.artist, snapshot.album, snapshot.artUrl = "", "", "", ""
+    snapshot.trackUrl = ""
     snapshot.playing = false
     invalidateLyrics()
     publish()
@@ -1183,6 +1186,7 @@ local function applyPlayer(n)
     snapshot.title = title
     snapshot.artist = artist
     snapshot.album = album
+    snapshot.trackUrl = n.trackUrl or n.track_url or ""
     snapshot.playing = playing
     snapshot.canSeek = canSeek
     snapshot.canGoNext = canNext
@@ -1399,7 +1403,7 @@ noctalia.state.watch("panel_req", function(value)
     local body = lyrics_lib.serializeLrc(lines)
     local localDir = noctalia.getConfig("local_lyrics_dir")
     if type(localDir) == "string" and localDir ~= "" then localDir = noctalia.expandPath(localDir) end
-    local path = lyrics_lib.exportLrcPath("", snapshot.artist, snapshot.title, noctalia.pluginDataDir(), localDir)
+    local path = lyrics_lib.exportLrcPath(snapshot.trackUrl, snapshot.artist, snapshot.title, noctalia.pluginDataDir(), localDir)
     if path and path ~= "" then
       local exists = false
       local okr, raw = pcall(function() return noctalia.readFile(path) end)
