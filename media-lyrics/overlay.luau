@@ -70,9 +70,11 @@ local function activeRow(s, idx, pos, n)
       and (lyrics_lib.fillProgress(line.words, pos, lineStart, lineEnd, totalWords) or 0) or 0
     local ranges = wordRanges(text)
     if #ranges > 0 then
+      -- fillLabel has no maxLines prop (the host warns and ignores it):
+      -- line breaking for the fill is the caller's job via the text itself.
       return ui.fillLabel({ key = key, text = text, fontSize = fontSize,
         fontWeight = "bold", color = "on_surface/0.45", fillColor = "primary",
-        textAlign = "center", maxLines = 2, shadow = true,
+        textAlign = "center", shadow = true,
         fillRanges = ranges, fillProgress = math.max(0, math.min(totalWords, swept)) })
     end
   end
