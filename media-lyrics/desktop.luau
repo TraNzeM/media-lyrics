@@ -630,7 +630,12 @@ renderImpl = function()
       -- overshoot and floored so the arc starts inside the visible area (a too
       -- small radius reads as a sharp rectangle - the owner's report).
       local bscale = math.max(box.w / cw, box.h / ch) * 1.03
-      local bgR = math.max(box.radius * bscale, 14)
+      -- The image paints `over` px past each tile edge, so an arc of radius R
+      -- sits `over` px OUTSIDE the visible corner and reads as a sharp edge
+      -- (measured: the corner stayed square). To have the tile corner land on
+      -- the arc, R must satisfy (R - over) * sqrt(2) > R, i.e. R > over * 3.41.
+      local over = 0.015 * math.max(box.w, box.h)
+      local bgR = math.max(box.radius, 6) + 3.5 * over
       tree = ui.column({ key = "rootwrap", width = box.w, height = box.h, gap = 0 }, {
         ui.image({ key = "bgart", path = art, width = box.w, height = box.h,
           fit = "cover", radius = bgR, opacity = bgOn and 0.35 or 0,
