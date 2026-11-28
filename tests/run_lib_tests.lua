@@ -218,6 +218,10 @@ do
   ok(box ~= nil and box.w == 640 and box.h == 384, "pickWidgetBox: finds our instance, ignores other plugins")
   ok(box ~= nil and box.pad == 5, "pickWidgetBox: reads background_padding")
   ok(box ~= nil and box.output == "DP-1", "pickWidgetBox: carries the output")
+  ok(box ~= nil and box.radius == 0, "pickWidgetBox: radius defaults to 0")
+  local rad = lib.pickWidgetBox({ widget = { x = { type = "tranzem/media-lyrics:desktop",
+     box_width = 640, box_height = 384, settings = { background_radius = 17 } } } }, nil)
+  ok(rad ~= nil and rad.radius == 17, "pickWidgetBox: reads background_radius")
   ok(lib.pickWidgetBox(cfg, "DP-1") ~= nil, "pickWidgetBox: preferred output match")
   ok(lib.pickWidgetBox({ widget = { x = { type = "tranzem/media-lyrics:desktop",
      box_width = 0, box_height = 0 } } }, nil) == nil, "pickWidgetBox: auto-size box -> nil")

@@ -1030,7 +1030,8 @@ function lib.pickWidgetBox(cfg, preferredOutput)
         local settings = type(w.settings) == "table" and w.settings or {}
         local pad = tonumber(settings.background_padding) or 0
         if pad < 0 then pad = 0 end
-        local box = { w = bw, h = bh, pad = pad, output = w.output }
+        local box = { w = bw, h = bh, pad = pad, output = w.output,
+          radius = tonumber(settings.background_radius) or 0 }
         if preferredOutput ~= nil and w.output == preferredOutput then
           return box
         end

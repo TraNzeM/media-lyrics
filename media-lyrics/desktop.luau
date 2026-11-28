@@ -296,11 +296,14 @@ renderImpl = function()
   -- keeps its content-sized layout and no cover background.
   local box = widgetBox()
   local bgOn = cfgBool("cover_background", false)
+  local boxW, boxH -- content box (box minus the host's background_padding)
   if box then
-    -- Header (56 px cover band) + transport + gaps eat ~104 px; never budget
-    -- more lyric rows than the box actually holds.
-    local rowsCap = math.max(1, math.floor((box.h - 2 * box.pad - 104 - 4) / (2 * rowH)))
-    if wantLines > rowsCap then wantLines = rowsCap end
+    boxW = math.max(120, box.w - 2 * box.pad)
+    boxH = math.max(80, box.h - 2 * box.pad)
+    -- The box owns the width in fixed-size mode: the `width` setting is a
+    -- content-sized-mode budget, and using it inside a wide box packed the
+    -- content into the top-left corner.
+    textW = boxW
   end
 
   local live = (type(snap) == "table" and snap.hasPlayer == true)
@@ -332,7 +335,14 @@ renderImpl = function()
   -- rows — the WORST case, so the band never shrinks and never overflows. The
   -- +4 px slack keeps the floor() below from dropping the second row of a
   -- single lyric (lines = 1 still shows two rows).
-  local midH = wantLines * 2 * rowH + 4
+  local midH
+  if box then
+    -- Fill the box: the middle band takes every pixel the header (56 px cover
+    -- band) and the transport (~32 px) leave, so the lyrics use the whole tile.
+    midH = math.max(2 * rowH + 4, boxH - 104)
+  else
+    midH = wantLines * 2 * rowH + 4
+  end
 
   -- ── band 1: header ─────────────────────────────────────────────────────────
   local headKids = {}
@@ -550,23 +560,24 @@ renderImpl = function()
 
   local tree
   if box then
-    local W = box.w - 2 * box.pad
-    local H = box.h - 2 * box.pad
     local art = type(s.artUrl) == "string" and s.artUrl ~= ""
       and noctalia.fileExists(s.artUrl) and s.artUrl or nil
     if art then
       -- Same stack as the panel: image first (painted below), the content
-      -- column shifted up over it (paint-only translateY, plugin API 52).
-      -- Constant shape; the toggle flips the image's opacity only (`visible`
-      -- would let the host drop the node and collapse the image slot).
-      tree = ui.column({ key = "rootwrap", width = W, height = H, gap = 0 }, {
-        ui.image({ key = "bgart", path = art, width = W, height = H,
-          fit = "cover", radius = 12, opacity = bgOn and 0.35 or 0 }),
-        ui.column({ key = "root", width = W, height = H, gap = 8, align = "start",
-          translateY = -H }, body),
+      -- column shifted up over it (paint-only translate, plugin API 52).
+      -- The image covers the WHOLE tile (padding included) with the tile's own
+      -- radius, so the art runs edge to edge with no frame from the host card;
+      -- the content still sits at the padded origin. Constant shape; the toggle
+      -- flips the image's opacity only (`visible` would let the host drop the
+      -- node and collapse the image slot).
+      tree = ui.column({ key = "rootwrap", width = box.w, height = box.h, gap = 0 }, {
+        ui.image({ key = "bgart", path = art, width = box.w, height = box.h,
+          fit = "cover", radius = math.max(0, box.radius), opacity = bgOn and 0.35 or 0 }),
+        ui.column({ key = "root", width = boxW, height = boxH, gap = 8, align = "start",
+          translateX = box.pad, translateY = box.pad - box.h }, body),
       })
     else
-      tree = ui.column({ key = "root", width = W, height = H, gap = 8, align = "start" }, body)
+      tree = ui.column({ key = "root", width = boxW, height = boxH, gap = 8, align = "start" }, body)
     end
   else
     tree = ui.column({ key = "root", gap = 8, align = "start", minWidth = width }, body)
