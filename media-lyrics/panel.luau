@@ -49,6 +49,10 @@ local T = {
   coverRadius = 10,       -- inner cover corner radius
   bgDim = 0.35,           -- cover-background image opacity (panel)
   bgRadius = 18,          -- cover-background corner radius (panel)
+  hostInset = 13,         -- the HOST insets panel content by 13 px on every
+                          -- side (measured on a live render - the panel-mini
+                          -- notes; sizing nodes to the full surface made the
+                          -- background poke out of the frame)
 
   -- typography
   fsOverline = 11,        -- chrome header / footer
@@ -94,6 +98,7 @@ local lastSeekSentMs = 0      -- drag throttle: one SetPosition per 150 ms max
 
 local showCandidates = false -- "choose lyrics" selector open (toggled by the header button)
 local marqueePaused = false -- pointer over the title/artist block pauses marquees
+local lastArt = "" -- last known art path; keeps the bg stack's shape stable
 local lastTrackKey = "" -- track identity for cursor reset on track change
 local lastSnapMs = 0
 local tickMarquee = nil   -- set by buildInfoRow; advances marquee clocks
@@ -1148,20 +1153,35 @@ renderImpl = function()
     }),
   }
   -- Cover as a dimmed panel background (opt-in `cover_background`): the art
-  -- fills the surface behind the UI. Two siblings in a fixed-size column: the
-  -- image first (painted below), then the content column shifted up over it
-  -- with a paint-only `translateY` (plugin API 52 - first shipped in Noctalia
-  -- 5.5.0, the same release as the declared plugin_api floor). Later siblings
-  -- paint above earlier ones, so the text stays on top and fully opaque.
-  local tree = ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, rootKids)
-  if cfgBool("cover_background", false) and s.artUrl and s.artUrl ~= "" then
-    local sz = cfgStr("panel_size", "medium")
-    local SURF = LYR_WIDTH[sz] or LYR_WIDTH.medium
-    tree = ui.column({ key = "bgwrap", width = SURF, height = SURF, gap = 0 }, {
-      ui.image({ key = "bgart", path = s.artUrl, width = SURF, height = SURF,
-        fit = "cover", radius = T.bgRadius, opacity = T.bgDim }),
-      ui.column({ key = "bgcontent", width = SURF, height = SURF,
-        padding = T.pad, gap = T.gapBand, translateY = -SURF }, rootKids),
+  -- fills the content box behind the UI. Two siblings in a fixed-size column:
+  -- the image first (painted below), then the content column shifted up over
+  -- it with a paint-only `translateY` (plugin API 52 - first shipped in
+  -- Noctalia 5.5.0, the same release as the declared plugin_api floor). Later
+  -- siblings paint above earlier ones, so the text stays on top and opaque.
+  --
+  -- GEOMETRY: the tree lives in the panel's CONTENT BOX - the host already
+  -- insets panel content by T.hostInset on every side - so every node is
+  -- (surface - 2 * hostInset) square; sizing to the full surface made the art
+  -- poke out of the frame, shifted right and down.
+  -- STABILITY: once art is known the stack keeps its shape and the toggle
+  -- only flips the image's opacity, so the retained-tree diff never changes
+  -- structure (`visible` is NOT used: a hidden child can be dropped from
+  -- layout, which would collapse the image slot the content slides over).
+  if s.artUrl and s.artUrl ~= "" then lastArt = s.artUrl end
+  local bgOn = cfgBool("cover_background", false)
+  local sz = cfgStr("panel_size", "medium")
+  local SURF = LYR_WIDTH[sz] or LYR_WIDTH.medium
+  local M = SURF - 2 * T.hostInset
+  local tree
+  if lastArt == "" then
+    tree = ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, rootKids)
+  else
+    tree = ui.column({ key = "bgwrap", width = M, height = M, gap = 0 }, {
+      ui.image({ key = "bgart", path = lastArt, width = M, height = M,
+        fit = "cover", radius = T.bgRadius,
+        opacity = bgOn and T.bgDim or 0 }),
+      ui.column({ key = "bgcontent", width = M, height = M,
+        padding = T.pad, gap = T.gapBand, translateY = -M }, rootKids),
     })
   end
   panel.render(tree)
