@@ -314,15 +314,19 @@ renderImpl = function()
   -- keeps its content-sized layout and no cover background.
   local box = widgetBox()
   local bgOn = cfgBool("cover_background", false)
-  local boxW, boxH -- content box (box minus the host's background_padding)
+  local boxW, boxH -- the real content box: box minus the host's insets
   if box then
-    boxW = math.max(120, box.w - 2 * box.pad)
-    boxH = math.max(80, box.h - 2 * box.pad)
+    boxW = math.max(120, box.w - 2 * HOST_INSET_X)
+    boxH = math.max(80, box.h - 2 * HOST_INSET_Y)
     -- The box owns the width in fixed-size mode: the `width` setting is a
     -- content-sized-mode budget, and using it inside a wide box packed the
-    -- content into the top-left corner.
+    -- content into the top-left corner. Use the CONTENT box, not box - padding:
+    -- a 6 px wider row pushed the time label past the clip and cut it.
     textW = boxW
   end
+  -- Bottom breather: the transport used to sit exactly on the content box's
+  -- last pixel row and lost its bottom edge to the clip.
+  local TRANSPORT_AIR = 8
 
   local live = (type(snap) == "table" and snap.hasPlayer == true)
   local s = live and snap or idleSnapshot()
@@ -624,11 +628,11 @@ renderImpl = function()
           -- different amount than it reports), and the surface clip hides the rest.
           scaleX = (box.w / cw) * 1.03, scaleY = (box.h / ch) * 1.03,
           border = dbg and "#00ffff" or nil, borderWidth = dbg and 1 or nil }),
-        ui.column({ key = "root", width = boxW, height = boxH, gap = 8, align = "start",
-          translateX = box.pad, translateY = box.pad - ch }, body),
+        ui.column({ key = "root", width = boxW, height = boxH - TRANSPORT_AIR, gap = 8,
+          align = "start", translateX = 0, translateY = -ch }, body),
       })
     else
-      tree = ui.column({ key = "root", width = boxW, height = boxH, gap = 8, align = "start" }, body)
+      tree = ui.column({ key = "root", width = boxW, height = boxH - TRANSPORT_AIR, gap = 8, align = "start" }, body)
     end
   else
     tree = ui.column({ key = "root", gap = 8, align = "start", minWidth = width }, body)
