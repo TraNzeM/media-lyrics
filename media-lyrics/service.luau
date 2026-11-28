@@ -1135,6 +1135,7 @@ local function normalizeBusctlFields(f)
     artist = fa,
     album = parseBusctlVariant(f.album) or "",
     artUrl = parseBusctlVariant(f.art_url) or "",
+    trackUrl = parseBusctlVariant(f.track_url) or parseBusctlVariant(f.url) or parseBusctlVariant(f.xesam_url) or "",
     playing = (parseBusctlVariant(f.playback_status) == "Playing"),
     lengthUs = tonumber(parseBusctlVariant(f.length_us)) or 0,
     posUs = tonumber(parseBusctlVariant(f.position_us)) or 0,
@@ -1414,7 +1415,7 @@ noctalia.state.watch("panel_req", function(value)
         if feok and fe == true then exists = true end
       end
       if exists then
-        pcall(function() noctalia.notify("export.already-exists", path) end)
+        pcall(function() noctalia.notify(noctalia.tr("export.already-exists"), path) end)
       else
         local wok = pcall(function() noctalia.writeFile(path, body) end)
         if wok then
