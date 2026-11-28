@@ -145,6 +145,13 @@ do
   ok(u3.trackUrl == "", "parse: missing url stays empty string")
 end
 
+-- ── sanitizePart: no path traversal through artist/title ───────────────────
+do
+  ok(lib.sanitizePart("A/B\\C") == "A_B_C", "sanitizePart: slashes become underscores")
+  ok(lib.sanitizePart("../../etc/passwd") == ".._.._etc_passwd", "sanitizePart: traversal stays a plain filename")
+  ok(lib.sanitizePart("My Song 42") == "My Song 42", "sanitizePart: normal names pass through")
+end
+
 -- ── overlayVisible ─────────────────────────────────────────────────────────
 do
   local good = { overlay_enabled = true, playing = true, hasLyrics = true, status = "ready" }
