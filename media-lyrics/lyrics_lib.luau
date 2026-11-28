@@ -1017,14 +1017,18 @@ lib.isOverlayVisible = lib.overlayVisible
 -- content-sized layout.
 --   preferredOutput - the focused output's connector name; when several
 --   instances of this widget exist, the one on that output wins.
-function lib.pickWidgetBox(cfg, preferredOutput)
+function lib.pickWidgetBox(cfg, preferredOutput, probe)
   if type(cfg) ~= "table" or type(cfg.widget) ~= "table" then return nil end
-  local fallback = nil
-  -- Sorted ids: `pairs` order is random, and with several instances the same
-  -- widget would otherwise flip between boxes from render to render.
+  -- Which instance is this script drawing for? The host stores per-INSTANCE
+  -- settings under [widget.<id>.settings] and noctalia.getConfig returns the
+  -- CALLING instance's values (verified live: changing one instance's
+  -- font_size changed only that widget). So score every candidate by how many
+  -- of its settings agree with `probe(key)` and take the best one; without a
+  -- probe (or with ties) the first id wins.
   local ids = {}
   for id in pairs(cfg.widget) do ids[#ids + 1] = id end
   table.sort(ids)
+  local best, bestScore = nil, -math.huge
   for _, id in ipairs(ids) do
     local w = cfg.widget[id]
     if type(w) == "table"
@@ -1034,18 +1038,35 @@ function lib.pickWidgetBox(cfg, preferredOutput)
       local bh = tonumber(w.box_height) or 0
       if bw > 0 and bh > 0 then
         local settings = type(w.settings) == "table" and w.settings or {}
-        local pad = tonumber(settings.background_padding) or 0
-        if pad < 0 then pad = 0 end
-        local box = { w = bw, h = bh, pad = pad, output = w.output,
-          radius = tonumber(settings.background_radius) or 0 }
-        if preferredOutput ~= nil and w.output == preferredOutput then
-          return box
+        local score = 0
+        if type(probe) == "function" then
+          for k, v in pairs(settings) do
+            local ok, eff = pcall(probe, k)
+            if ok and eff ~= nil then
+              local same
+              if type(v) == "number" then
+                same = math.abs((tonumber(eff) or 0) - v) < 0.001
+              else
+                same = (eff == v)
+              end
+              score = score + (same and 1 or -1)
+            end
+          end
         end
-        if fallback == nil then fallback = box end
+        if preferredOutput ~= nil and w.output == preferredOutput then
+          score = score + 0.5
+        end
+        if score > bestScore then
+          bestScore = score
+          local pad = tonumber(settings.background_padding) or 0
+          if pad < 0 then pad = 0 end
+          best = { w = bw, h = bh, pad = pad, output = w.output,
+            radius = tonumber(settings.background_radius) or 0 }
+        end
       end
     end
   end
-  return fallback
+  return best
 end
 
 return lib

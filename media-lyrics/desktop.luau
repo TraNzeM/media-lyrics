@@ -287,7 +287,8 @@ local function widgetBox()
   local okCfg, cfg = pcall(function() return noctalia.getSetting("desktop_widgets") end)
   if okCfg and type(cfg) == "table" then
     local okOut, outName = pcall(function() return noctalia.focusedOutputName() end)
-    boxCache = lyrics_lib.pickWidgetBox(cfg, okOut and outName or nil) or false
+    boxCache = lyrics_lib.pickWidgetBox(cfg, okOut and outName or nil,
+      function(key) return noctalia.getConfig(key) end) or false
   end
   return boxCache or nil
 end
@@ -618,7 +619,10 @@ renderImpl = function()
       tree = ui.column({ key = "rootwrap", width = box.w, height = box.h, gap = 0 }, {
         ui.image({ key = "bgart", path = art, width = box.w, height = box.h,
           fit = "cover", radius = math.max(0, box.radius), opacity = bgOn and 0.35 or 0,
-          scaleX = (box.w / cw) * 1.015, scaleY = (box.h / ch) * 1.015,
+          -- 3% overshoot: the exact box/content ratio still left a 3 px rim on one
+          -- instance (the host clamps a node to the content box by a slightly
+          -- different amount than it reports), and the surface clip hides the rest.
+          scaleX = (box.w / cw) * 1.03, scaleY = (box.h / ch) * 1.03,
           border = dbg and "#00ffff" or nil, borderWidth = dbg and 1 or nil }),
         ui.column({ key = "root", width = boxW, height = boxH, gap = 8, align = "start",
           translateX = box.pad, translateY = box.pad - ch }, body),

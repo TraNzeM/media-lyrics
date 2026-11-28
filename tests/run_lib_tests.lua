@@ -238,6 +238,31 @@ do
   } }
   local pref = lib.pickWidgetBox(multi, "DP-2")
   ok(pref ~= nil and pref.w == 800, "pickWidgetBox: several instances -> focused output wins")
+
+  -- instance matching through the calling entry's effective settings
+  local two = { widget = {
+    a = { type = "tranzem/media-lyrics:desktop", box_width = 544, box_height = 416,
+          output = "DP-1", settings = { font_size = 12, word_sweep = true } },
+    b = { type = "tranzem/media-lyrics:desktop", box_width = 384, box_height = 544,
+          output = "DP-1", settings = { font_size = 24, width = 403, word_sweep = true } },
+  } }
+  local probeB = function(k)
+    if k == "font_size" then return 24 end
+    if k == "width" then return 403 end
+    if k == "word_sweep" then return true end
+    return nil
+  end
+  local boxB = lib.pickWidgetBox(two, nil, probeB)
+  ok(boxB ~= nil and boxB.w == 384 and boxB.h == 544, "pickWidgetBox: matches the calling instance by its settings")
+  local probeA = function(k)
+    if k == "font_size" then return 12 end
+    if k == "word_sweep" then return true end
+    return nil
+  end
+  local boxA = lib.pickWidgetBox(two, nil, probeA)
+  ok(boxA ~= nil and boxA.w == 544, "pickWidgetBox: the other instance resolves to its own box")
+  local boxNone = lib.pickWidgetBox(two, nil, nil)
+  ok(boxNone ~= nil and boxNone.w == 544, "pickWidgetBox: no probe -> first id")
 end
 
 -- ── sanitizePart / lrcIsSynced / charCount ─────────────────────────────────
