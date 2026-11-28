@@ -268,7 +268,16 @@ end
 -- exist there).
 local function debugGeometry()
   local ok, v = pcall(function() return noctalia.fileExists("/tmp/ml-debug-geometry") end)
-  return ok and v == true
+  if not (ok and v == true) then return false end
+  -- Self-expiring: write an epoch-seconds deadline into the flag file (e.g.
+  -- `date -d '+15 min' +%s > /tmp/ml-debug-geometry`) so a forgotten flag can
+  -- never leak markers onto a screen someone is looking at.
+  local okR, txt = pcall(function() return noctalia.readFile("/tmp/ml-debug-geometry") end)
+  if okR and type(txt) == "string" then
+    local deadline = tonumber((txt:gsub("%s", "")))
+    if deadline ~= nil then return os.time() < deadline end
+  end
+  return true
 end
 
 -- The host insets a desktop widget's declarative tree inside its tile by these
