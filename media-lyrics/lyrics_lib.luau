@@ -1020,7 +1020,13 @@ lib.isOverlayVisible = lib.overlayVisible
 function lib.pickWidgetBox(cfg, preferredOutput)
   if type(cfg) ~= "table" or type(cfg.widget) ~= "table" then return nil end
   local fallback = nil
-  for _, w in pairs(cfg.widget) do
+  -- Sorted ids: `pairs` order is random, and with several instances the same
+  -- widget would otherwise flip between boxes from render to render.
+  local ids = {}
+  for id in pairs(cfg.widget) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local w = cfg.widget[id]
     if type(w) == "table"
       and w.type == "tranzem/media-lyrics:desktop"
       and w.enabled ~= false then

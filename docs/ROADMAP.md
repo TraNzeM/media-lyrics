@@ -258,6 +258,19 @@ fetch-helper note) and the 5.6.0 pitfalls section.
   + `enable`; a later `plugins update` re-exports the stale catalog copy, so
   re-copy after it. Symptom to recognize: `loaded plugin … (N entries)` with
   N lower than the manifest's entry count.
+- **Measuring the desktop-widget layout without guessing.** `desktopWidget.*`
+  exposes no geometry, and the host clamps nodes to the padded content box
+  (a declared 544x416 image renders 518x396). To measure: `touch
+  /tmp/ml-debug-geometry` — the widget then paints a magenta strip at the tree
+  origin, a green strip after the transport, and a cyan border on the cover
+  background; `grim` + a PIL scan of the PNG gives the tile rect, the content
+  inset (measured: 13 px horizontal, 10 px vertical) and whether anything
+  overflows. Full bleed needs a paint-only `scale` (~box/content), because the
+  node size itself cannot exceed the content box.
+- **Two instances of the same desktop widget cannot be told apart.** The Luau
+  surface has no entry id and no output name, so every instance renders the box
+  of the first one (sorted by id). Fixed-size mode therefore assumes one
+  instance, or instances with equal boxes.
 - **Change plugin settings through `noctalia msg config-set`, not by editing
   `settings.toml`** — the daemon rewrites that file and clobbers external
   edits. Path form: `config-set 'plugin_settings."author/plugin".key' value`.

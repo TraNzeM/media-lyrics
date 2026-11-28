@@ -261,6 +261,23 @@ end
 -- supported host. Cached for a few seconds so frame ticks do not re-read the
 -- config 60x a second; the host rebuilds the entry on settings changes and the
 -- next read picks a resized box up.
+-- Geometry probe (local debugging aid): `touch /tmp/ml-debug-geometry` on the
+-- host draws magenta / green marker strips at the content edges and a cyan
+-- border on the background image, so a screenshot can be measured in pixels
+-- instead of guessed at. Never enabled on a user system (the file does not
+-- exist there).
+local function debugGeometry()
+  local ok, v = pcall(function() return noctalia.fileExists("/tmp/ml-debug-geometry") end)
+  return ok and v == true
+end
+
+-- The host insets a desktop widget's declarative tree inside its tile by these
+-- amounts. Measured with the /tmp/ml-debug-geometry markers: the magenta strip
+-- painted at the tree origin landed 13 px right and 10 px down from the tile's
+-- top-left corner. The background image is shifted by exactly that, so it runs
+-- edge to edge under the host's own padding.
+local HOST_INSET_X, HOST_INSET_Y = 13, 10
+
 local boxCache, boxAt = nil, 0
 local function widgetBox()
   local now = os.time()
@@ -335,14 +352,9 @@ renderImpl = function()
   -- rows — the WORST case, so the band never shrinks and never overflows. The
   -- +4 px slack keeps the floor() below from dropping the second row of a
   -- single lyric (lines = 1 still shows two rows).
-  local midH
-  if box then
-    -- Fill the box: the middle band takes every pixel the header (56 px cover
-    -- band) and the transport (~32 px) leave, so the lyrics use the whole tile.
-    midH = math.max(2 * rowH + 4, boxH - 104)
-  else
-    midH = wantLines * 2 * rowH + 4
-  end
+  -- In a fixed box the middle band FLEXES to whatever the header and transport
+  -- leave (no guessed band height); midH is the content-sized-mode budget only.
+  local midH = wantLines * 2 * rowH + 4
 
   -- ── band 1: header ─────────────────────────────────────────────────────────
   local headKids = {}
@@ -394,7 +406,16 @@ renderImpl = function()
   --     and the slots that are left over are filled with a space so they still occupy
   --     a line. The current line is emphasised by colour alone, never by a bigger font,
   --     because a bigger font would make its slot taller.
-  local maxSlots = math.max(1, math.floor((midH + 3) / (rowH + 3)))
+  local maxSlots
+  if box then
+    -- Fixed box: show what the `lines` setting asks for (two slots per line, the
+    -- worst-case wrap). Filling the whole box with slots is what made the text
+    -- tiny and pushed the transport out: the box is a frame, not a mandate.
+    local cap = math.max(1, math.floor((boxH - 104) / (rowH + 3)))
+    maxSlots = math.min(math.max(1, 2 * wantLines), cap)
+  else
+    maxSlots = math.max(1, math.floor((midH + 3) / (rowH + 3)))
+  end
   local slotText, slotKind, slotFill = {}, {}, {}
 
   local lines = (type(s.lyrics) == "table" and #s.lyrics > 0) and s.lyrics or nil
@@ -552,11 +573,27 @@ renderImpl = function()
   -- background_radius) under the very `background` key a plugin setting would
   -- collide with — that collision is what showed two Background toggles and one
   -- card over another. Draw nothing and let the host pad around the content.
+  -- Fixed box: the lyric band grows to the free height and the block itself is
+  -- centred there with balanced springs (justify is ignored on a stretched
+  -- column on this host), so the transport rides the tile's bottom edge.
+  local midKids, midFlex = midNodes, nil
+  if box then
+    midFlex = 1
+    midKids = { ui.spacer({ key = "midTopFlex", flexGrow = 1 }) }
+    for i = 1, #midNodes do midKids[#midKids + 1] = midNodes[i] end
+    midKids[#midKids + 1] = ui.spacer({ key = "midBotFlex", flexGrow = 1 })
+  end
+
   local body = {
     header,
-    ui.column({ key = "middle", gap = 3, align = "start" }, midNodes),
+    ui.column({ key = "middle", gap = 3, align = "start", flexGrow = midFlex }, midKids),
     transport,
   }
+  local dbg = debugGeometry()
+  if dbg then
+    table.insert(body, 1, ui.box({ key = "dbgTop", width = 14, height = 6, fill = "#ff00ff" }))
+    body[#body + 1] = ui.box({ key = "dbgBot", width = 14, height = 6, fill = "#00ff00" })
+  end
 
   local tree
   if box then
@@ -570,11 +607,21 @@ renderImpl = function()
       -- the content still sits at the padded origin. Constant shape; the toggle
       -- flips the image's opacity only (`visible` would let the host drop the
       -- node and collapse the image slot).
+      -- Full bleed: the host CLAMPS a node to the content box (measured: a
+      -- declared 544x416 image rendered 518x396 = box - 2 * (13,10)), so a
+      -- bigger node cannot reach the tile edge. Paint-only scale on a
+      -- content-box-sized image covers the tile exactly - the tile and the
+      -- content box share a centre because the insets are symmetric - with a
+      -- 1.5% overshoot so a 1 px inset drift stays covered.
+      local cw = math.max(1, box.w - 2 * HOST_INSET_X)
+      local ch = math.max(1, box.h - 2 * HOST_INSET_Y)
       tree = ui.column({ key = "rootwrap", width = box.w, height = box.h, gap = 0 }, {
         ui.image({ key = "bgart", path = art, width = box.w, height = box.h,
-          fit = "cover", radius = math.max(0, box.radius), opacity = bgOn and 0.35 or 0 }),
+          fit = "cover", radius = math.max(0, box.radius), opacity = bgOn and 0.35 or 0,
+          scaleX = (box.w / cw) * 1.015, scaleY = (box.h / ch) * 1.015,
+          border = dbg and "#00ffff" or nil, borderWidth = dbg and 1 or nil }),
         ui.column({ key = "root", width = boxW, height = boxH, gap = 8, align = "start",
-          translateX = box.pad, translateY = box.pad - box.h }, body),
+          translateX = box.pad, translateY = box.pad - ch }, body),
       })
     else
       tree = ui.column({ key = "root", width = boxW, height = boxH, gap = 8, align = "start" }, body)
