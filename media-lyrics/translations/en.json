@@ -77,6 +77,10 @@
       "description": "Show the album artwork on the desktop widget.",
       "label": "Show album art"
     },
+    "desktop_cover_bleed": {
+      "description": "Paint the album cover out to the widget edges instead of a clean rounded block inside the padding. Edge-to-edge hides the frame, but corners come out rounder than the background radius.",
+      "label": "Cover fills the edges"
+    },
     "desktop_width": {
       "description": "Content width in logical pixels. Auto-size mode only: with a fixed box in the widget editor the box width wins and this value is ignored.",
       "label": "Widget width"

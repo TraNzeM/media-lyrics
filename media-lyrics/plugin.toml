@@ -282,6 +282,17 @@ entry = "desktop.luau"
   min = 160
   max = 4000
 
+  # Cover background shape. Off: drawn at the host's content box with exactly
+  # the background radius - clean rounded corners, a thin frame of the widget
+  # background around the art. On: painted out to the tile edge (corners come
+  # out blunter, because the host clamps nodes to the content box).
+  [[desktop_widget.setting]]
+  key = "cover_bleed"
+  type = "bool"
+  label_key = "settings.desktop_cover_bleed.label"
+  description_key = "settings.desktop_cover_bleed.description"
+  default = false
+
   # Lyric rows only; header and transport keep their own sizes. Row height is
   # font_size + 4 px (measured: 12px text renders a 16px line, 14px -> 18px).
   [[desktop_widget.setting]]

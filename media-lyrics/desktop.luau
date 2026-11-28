@@ -625,24 +625,28 @@ renderImpl = function()
       -- 1.5% overshoot so a 1 px inset drift stays covered.
       local cw = math.max(1, box.w - 2 * HOST_INSET_X)
       local ch = math.max(1, box.h - 2 * HOST_INSET_Y)
-      -- The image paints past the tile edge, so the host card's rounded corners
-      -- are covered. Draw the tile radius on the image, scaled with the
-      -- overshoot and floored so the arc starts inside the visible area (a too
-      -- small radius reads as a sharp rectangle - the owner's report).
-      local bscale = math.max(box.w / cw, box.h / ch) * 1.03
-      -- The image paints `over` px past each tile edge, so an arc of radius R
-      -- sits `over` px OUTSIDE the visible corner and reads as a sharp edge
-      -- (measured: the corner stayed square). To have the tile corner land on
-      -- the arc, R must satisfy (R - over) * sqrt(2) > R, i.e. R > over * 3.41.
-      local over = 0.015 * math.max(box.w, box.h)
-      local bgR = math.max(box.radius, 6) + 3.5 * over
+      -- Two shapes, both derived from the widget's own settings - no tuned
+      -- per-instance constants:
+      --   clean (default): the cover is drawn at the content box with EXACTLY the
+      --     background_radius setting, unscaled. The radius the user picks is the
+      --     radius they see; the host's padding reads as a frame around the art.
+      --   bleed: the cover paints past the content box (paint-only scale) out to
+      --     the tile edge and covers the padding. The host clamps nodes to the
+      --     content box, so the corner arc necessarily lands outside the tile -
+      --     corners come out blunter than the setting (documented trade-off).
+      local bleed = cfgBool("cover_bleed", false)
+      local imgR = math.max(0, box.radius)
+      local sx, sy = nil, nil
+      if bleed then
+        local over = 0.015 * math.max(box.w, box.h)
+        imgR = math.max(box.radius, 6) + 3.5 * over
+        sx = (box.w / cw) * 1.03
+        sy = (box.h / ch) * 1.03
+      end
       tree = ui.column({ key = "rootwrap", width = box.w, height = box.h, gap = 0 }, {
         ui.image({ key = "bgart", path = art, width = box.w, height = box.h,
-          fit = "cover", radius = bgR, opacity = bgOn and 0.35 or 0,
-          -- 3% overshoot: the exact box/content ratio still left a 3 px rim on one
-          -- instance (the host clamps a node to the content box by a slightly
-          -- different amount than it reports), and the surface clip hides the rest.
-          scaleX = (box.w / cw) * 1.03, scaleY = (box.h / ch) * 1.03,
+          fit = "cover", radius = imgR, opacity = bgOn and 0.35 or 0,
+          scaleX = sx, scaleY = sy,
           border = dbg and "#00ffff" or nil, borderWidth = dbg and 1 or nil }),
         ui.column({ key = "root", width = boxW, height = boxH - TRANSPORT_AIR, gap = 8,
           align = "start", translateX = 0, translateY = -ch }, body),
