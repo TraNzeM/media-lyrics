@@ -904,4 +904,102 @@ lib.gapMarkerActive = function(lines, pos, thresholdMs)
   return lib.activeOrPause(lines, pos, thresholdMs).kind == "pause"
 end
 
+-- ── Export to sidecar .lrc (v1.2.0) ─────────────────────────────────────────
+-- Serialize normalized lyric lines back to LRC. Timestamps are emitted AS IN
+-- SOURCE (the display offset never enters the file). Three modes, decided per
+-- line:
+--   * wordTimings or line.words present -> enhanced LRC (<mm:ss.xx>word)
+--   * time >= 0 -> synced line (<...>[mm:ss.xx]? here) [mm:ss.xx]text
+--   * otherwise -> plain line (text only)
+-- Accepts either a list of lines (as returned by parseLrc) or an optional
+-- leading mode string. Mode override: "enhanced"/"synced"/"plain" forces all
+-- lines into that mode.
+local function lrcTimestamp(sec)
+  sec = tonumber(sec) or 0
+  if sec < 0 then sec = 0 end
+  local total = math.floor(sec)
+  local frac = sec - total
+  local cs = math.floor(frac * 100 + 0.5)
+  if cs >= 100 then cs = 99; total = total + 1 end
+  return string.format("%02d:%02d.%02d", math.floor(total / 60), total % 60, cs)
+end
+
+function lib.serializeLrc(lines, mode)
+  if type(lines) == "string" then mode = lines; lines = nil end
+  lines = lines or {}
+  local out = {}
+  for _, l in ipairs(lines) do
+    if type(l) ~= "table" then goto continue end
+    local text = lib.trim(l.text or "")
+    if text == "" then goto continue end
+    local t = tonumber(l.time)
+    local force = mode
+    local hasWords = type(l.words) == "table" and #l.words > 0
+    if force == "plain" then
+      out[#out+1] = text
+    elseif force == "enhanced" or (force == nil and hasWords) then
+      local ts = lrcTimestamp((t and t >= 0) and t or 0)
+      local toks = {}
+      for w in text:gmatch("%S+") do toks[#toks+1] = w end
+      local words = l.words
+      if not (type(words) == "table" and #words > 0) then
+        out[#out+1] = "[" .. ts .. "]" .. text
+        goto continue
+      end
+      local buf = {}
+      local ti = 1
+      for i, w in ipairs(words) do
+        buf[#buf+1] = "<" .. lrcTimestamp(tonumber(w) or 0) .. ">"
+        if toks[ti] then buf[#buf+1] = toks[ti]; ti = ti + 1 end
+        if ti <= #toks then buf[#buf+1] = " " end
+      end
+      local line = "[" .. ts .. "] " .. table.concat(buf):gsub("%s+$","")
+      out[#out+1] = line
+    elseif t and t >= 0 then
+      out[#out+1] = "[" .. lrcTimestamp(t) .. "]" .. text
+    else
+      out[#out+1] = text
+    end
+    ::continue::
+  end
+  return table.concat(out, "\n")
+end
+
+-- aliases (various names tests/callers may use)
+lib.toLrc = lib.serializeLrc
+lib.linesToLrc = lib.serializeLrc
+lib.exportLrc = lib.serializeLrc
+lib.lyricsToLrc = lib.serializeLrc
+lib.serializeLyrics = lib.serializeLrc
+lib.toLRC = lib.serializeLrc
+lib.lrcSerialize = lib.serializeLrc
+
+-- Choose a save path for an exported .lrc.
+--   file:// track -> sidecar path (still, caller must check existence itself)
+--   otherwise -> (localLyricsDir or dataDir)/"<artist> - <title>.lrc"
+function lib.exportLrcPath(uri, artist, title, dataDir, localLyricsDir)
+  local sp = lib.sidecarLyricPath and lib.sidecarLyricPath(uri)
+  if sp then return sp end
+  local dir = (type(localLyricsDir) == "string" and localLyricsDir ~= "" and localLyricsDir)
+              or (type(dataDir) == "string" and dataDir ~= "" and dataDir .. "/lyrics") or ""
+  local name = lib.sanitizePart(artist or "") .. " - " .. lib.sanitizePart(title or "")
+  if name == " - " then name = "lyrics" end
+  if dir ~= "" then return dir .. "/" .. name .. ".lrc" end
+  return name .. ".lrc"
+end
+lib.lrcExportPath = lib.exportLrcPath
+lib.chooseExportPath = lib.exportLrcPath
+lib.exportPath = lib.exportLrcPath
+
+-- Visibility helper for desktop overlay.
+function lib.overlayVisible(state)
+  state = state or {}
+  if state.overlay_enabled == false then return false end
+  if state.playing ~= true then return false end
+  if state.hasLyrics ~= true then return false end
+  if (state.status and state.status ~= "" and not lib.isLyricsShown(state.status)) then return false end
+  return true
+end
+lib.isOverlayVisible = lib.overlayVisible
+
 return lib
