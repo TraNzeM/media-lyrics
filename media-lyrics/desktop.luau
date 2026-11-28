@@ -318,11 +318,11 @@ renderImpl = function()
   if box then
     boxW = math.max(120, box.w - 2 * HOST_INSET_X)
     boxH = math.max(80, box.h - 2 * HOST_INSET_Y)
-    -- The box owns the width in fixed-size mode: the `width` setting is a
-    -- content-sized-mode budget, and using it inside a wide box packed the
-    -- content into the top-left corner. Use the CONTENT box, not box - padding:
-    -- a 6 px wider row pushed the time label past the clip and cut it.
+    -- The box owns the layout in fixed-size mode, but `width` keeps a meaning:
+    -- it caps the TEXT column (wrap budget, title/artist widths). The transport
+    -- row always spans the content box (a narrower row cut the time label).
     textW = boxW
+    if width > 0 and width < boxW then textW = width end
   end
   -- Bottom breather: the transport used to sit exactly on the content box's
   -- last pixel row and lost its bottom edge to the clip.
@@ -556,8 +556,11 @@ renderImpl = function()
   -- if the row is wider than its buttons, so the row is given the same width budget as
   -- the rest of the content — as a minimum, which is all the host honours on a column
   -- anyway.
+  -- The transport row always spans the content box: capping it with `width`
+  -- pushed the time label back against the clip.
+  local rowW = (box and boxW) or textW
   local transport = ui.row({ key = "transport", gap = 4, align = "center",
-                             minWidth = textW }, {
+                             minWidth = rowW }, {
     ui.button({ glyph = "player-skip-back", glyphSize = 14, variant = "ghost", controlSize = "sm",
       enabled = s.canGoPrev == true, onClick = function() sendCmd("prev") end,
       tooltip = "Previous track" }),
@@ -569,8 +572,10 @@ renderImpl = function()
       enabled = s.canGoNext == true, onClick = function() sendCmd("next") end,
       tooltip = "Next track" }),
     ui.box({ key = "transportSlack", flexGrow = 1 }),
+    -- Same brightness as the transport buttons: they set no color and take the
+    -- host default (on_surface); on_surface_variant drowned next to them.
     ui.label({ key = "time", text = fmtTime(linePos) .. " / " .. fmtTime(s.lengthSec),
-      fontSize = 11, color = "on_surface_variant" }),
+      fontSize = 11, color = "on_surface" }),
   })
 
   -- No card drawn here: the host's widget editor owns the surface behind EVERY
@@ -620,9 +625,15 @@ renderImpl = function()
       -- 1.5% overshoot so a 1 px inset drift stays covered.
       local cw = math.max(1, box.w - 2 * HOST_INSET_X)
       local ch = math.max(1, box.h - 2 * HOST_INSET_Y)
+      -- The image paints past the tile edge, so the host card's rounded corners
+      -- are covered. Draw the tile radius on the image, scaled with the
+      -- overshoot and floored so the arc starts inside the visible area (a too
+      -- small radius reads as a sharp rectangle - the owner's report).
+      local bscale = math.max(box.w / cw, box.h / ch) * 1.03
+      local bgR = math.max(box.radius * bscale, 14)
       tree = ui.column({ key = "rootwrap", width = box.w, height = box.h, gap = 0 }, {
         ui.image({ key = "bgart", path = art, width = box.w, height = box.h,
-          fit = "cover", radius = math.max(0, box.radius), opacity = bgOn and 0.35 or 0,
+          fit = "cover", radius = bgR, opacity = bgOn and 0.35 or 0,
           -- 3% overshoot: the exact box/content ratio still left a 3 px rim on one
           -- instance (the host clamps a node to the content box by a slightly
           -- different amount than it reports), and the surface clip hides the rest.
