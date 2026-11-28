@@ -26,14 +26,16 @@ without naming them), and design decisions worth remembering.
       pass: a community fetch-helper plugin exists that proxies such APIs
       through its daemon — optionally delegate to it instead of embedding
       more HTTP clients here.
-- [ ] **Album cover as a dimmed panel background** — a competitor's lyric
-      plugin renders the album art blurred behind the lyrics panel. Our cover
-      art already arrives in the snapshot; candidate for the panel header
-      area. Effort M; watch the 25 ms render budget (blur is host-side).
-- [ ] **Cover `fit` modes (host 5.5/5.6)** — the host added `fit` modes for
-      images (`fill`/`contain`/…) and a `follow` default layer for floating
-      panels. Feature-detect and switch the cover from our crop behaviour to
-      `contain` so non-square art is not cut. Effort S.
+- [x] **Album cover as a dimmed panel background** — DONE in 1.3.0
+      (opt-in `cover_background`): the art fills the panel behind the UI,
+      dimmed via `opacity`, content stacked on top with a paint-only
+      `translateY` (the fixed-size-column stack pattern). The host exposes no
+      blur prop — the art is dimmed, not blurred. Uses plugin API 52
+      (declarative compositing), same host release as the old floor.
+- [x] **Cover `fit` modes** — DONE in 1.3.0: the four cover chips render with
+      `fit = "contain"` (uncropped art); the cover-background image keeps
+      `cover`. `fit` on `ui.image` is old API (catalog plugins at
+      `plugin_api = 43` use it), so no feature-detect is needed.
 - [ ] **Reorderable `source_order` (lyric source priority)** — **DROPPED
       (2026-11-28)**: closed by a host limitation found while designing the
       settings UI. Revisit only if the host exposes list reordering to

@@ -305,7 +305,7 @@ renderImpl = function()
   if showCover then
     if type(s.artUrl) == "string" and s.artUrl ~= "" and noctalia.fileExists(s.artUrl) then
       headKids[#headKids + 1] = ui.image({ key = "cover", path = s.artUrl,
-        width = 56, height = 56, radius = 14, fit = "cover" })
+        width = 56, height = 56, radius = 14, fit = "contain" })
     else
       headKids[#headKids + 1] = ui.column({ key = "coverph", width = 56, height = 56,
         align = "center", justify = "center", radius = 14,

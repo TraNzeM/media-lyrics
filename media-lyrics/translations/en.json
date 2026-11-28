@@ -184,6 +184,10 @@
         "center": "Center",
         "bottom": "Bottom"
       }
+    },
+    "cover_background": {
+      "label": "Cover background",
+      "description": "Draw the album art dimmed behind the panel content."
     }
   },
   "export": {

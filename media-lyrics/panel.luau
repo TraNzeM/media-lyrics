@@ -47,6 +47,8 @@ local T = {
   -- cover
   cover = 50,             -- inner cover size (logical px)
   coverRadius = 10,       -- inner cover corner radius
+  bgDim = 0.35,           -- cover-background image opacity (panel)
+  bgRadius = 18,          -- cover-background corner radius (panel)
 
   -- typography
   fsOverline = 11,        -- chrome header / footer
@@ -703,7 +705,7 @@ local function buildCover(s, coverSize)
   if s.artUrl and s.artUrl ~= "" then
     return ui.image({
       key = "cover", path = s.artUrl, width = COVER, height = COVER,
-      fit = "cover", radius = T.coverRadius,
+      fit = "contain", radius = T.coverRadius,
       border = T.ringTrack, borderWidth = 1,
       onClick = function() sendCmd("toggle") end,
     })
@@ -1059,7 +1061,7 @@ renderImpl = function()
         or (" - " .. noctalia.tr("panel.unsynced")))
   end
 
-  panel.render(ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, {
+  local rootKids = {
     -- A. chrome header: overline left, two ghost glyph buttons right
     ui.row({ key = "chrome", align = "center", justify = "space_between" }, {
       ui.label({ text = noctalia.tr("panel.now-playing"), fontSize = T.fsOverline, fontWeight = "semibold",
@@ -1144,7 +1146,25 @@ renderImpl = function()
             noctalia.state.set("panel_req", { action = "adjustOffset", reset = true }) end }),
       }),
     }),
-  }))
+  }
+  -- Cover as a dimmed panel background (opt-in `cover_background`): the art
+  -- fills the surface behind the UI. Two siblings in a fixed-size column: the
+  -- image first (painted below), then the content column shifted up over it
+  -- with a paint-only `translateY` (plugin API 52 - first shipped in Noctalia
+  -- 5.5.0, the same release as the declared plugin_api floor). Later siblings
+  -- paint above earlier ones, so the text stays on top and fully opaque.
+  local tree = ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, rootKids)
+  if cfgBool("cover_background", false) and s.artUrl and s.artUrl ~= "" then
+    local sz = cfgStr("panel_size", "medium")
+    local SURF = LYR_WIDTH[sz] or LYR_WIDTH.medium
+    tree = ui.column({ key = "bgwrap", width = SURF, height = SURF, gap = 0 }, {
+      ui.image({ key = "bgart", path = s.artUrl, width = SURF, height = SURF,
+        fit = "cover", radius = T.bgRadius, opacity = T.bgDim }),
+      ui.column({ key = "bgcontent", width = SURF, height = SURF,
+        padding = T.pad, gap = T.gapBand, translateY = -SURF }, rootKids),
+    })
+  end
+  panel.render(tree)
 end
 
 -- ============================= state wiring =============================
