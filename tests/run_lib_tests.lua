@@ -145,6 +145,22 @@ do
   ok(u3.trackUrl == "", "parse: missing url stays empty string")
 end
 
+-- ── overlayVisible ─────────────────────────────────────────────────────────
+do
+  local good = { overlay_enabled = true, playing = true, hasLyrics = true, status = "ready" }
+  ok(lib.overlayVisible(good) == true, "overlayVisible: happy path shows")
+  ok(lib.overlayVisible({ overlay_enabled = nil, playing = true, hasLyrics = true, status = "ready" }) == false,
+    "overlayVisible: fail closed - unset setting hides")
+  ok(lib.overlayVisible({ overlay_enabled = true, playing = false, hasLyrics = true, status = "ready" }) == false,
+    "overlayVisible: paused/stopped hides")
+  ok(lib.overlayVisible({ overlay_enabled = true, playing = true, hasLyrics = false, status = "ready" }) == false,
+    "overlayVisible: no lyrics hides")
+  ok(lib.overlayVisible({ overlay_enabled = true, playing = true, hasLyrics = true, status = "error" }) == false,
+    "overlayVisible: error status hides")
+  ok(lib.overlayVisible({ overlay_enabled = true, playing = true, hasLyrics = true, status = "" }) == true,
+    "overlayVisible: empty status is not a blocker")
+end
+
 -- ── source guard: singleLine must use REAL escapes ─────────────────────────
 -- desktop.luau documents the runtime pitfall: the percent-r/n/t shorthand is
 -- NOT a character class here - it silently eats the letters r/n/t out of text

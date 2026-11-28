@@ -150,5 +150,139 @@ do
   ok(host.media().lyricsStatus == "ready", "drift: the watchdog does not clobber the ready state")
 end
 
+-- ── 5) overlay surface: show while playing with lyrics, hide on pause ──────
+do
+  host.config.overlay_enabled = true
+  local ACTIVE_EXPORT = "###active-export###"
+  payloads[ACTIVE_EXPORT] = { data = { true, fields("Export Song", "Exporter") } }
+  local META_URL = "###meta-url###"
+  payloads[META_URL] = { data = { { data = {
+    ["xesam:asText"] = { type = "s", data = "alpha\nbeta" },
+    ["xesam:url"] = { type = "s", data = "file:///tmp/ml-music/Song.mp3" },
+  } } } }
+  host.script.active = { exitCode = 0, stdout = ACTIVE_EXPORT }
+  host.script.embedded = { exitCode = 0, stdout = META_URL }
+  refresh()
+  local shown = false
+  for _, c in ipairs(host.layerCalls) do
+    if c.op == "show" and c.id == "overlay" then shown = true end
+  end
+  ok(shown, "overlay: shown while a track with lyrics plays")
+  local paused = fields("Export Song", "Exporter")
+  paused.playback_status = { type = "s", data = "Paused" }
+  local PAUSED_EXPORT = "###paused-export###"
+  payloads[PAUSED_EXPORT] = { data = { true, paused } }
+  host.script.active = { exitCode = 0, stdout = PAUSED_EXPORT }
+  local before = #host.layerCalls
+  refresh()
+  local hid = false
+  for i = before + 1, #host.layerCalls do
+    local c = host.layerCalls[i]
+    if c.op == "hide" and c.id == "overlay" then hid = true end
+  end
+  ok(hid, "overlay: hidden on pause")
+
+  -- opt-out: the surface never appears when the setting is off
+  host.config.overlay_enabled = false
+  local ACTIVE_OFF = "###active-off###"
+  payloads[ACTIVE_OFF] = { data = { true, fields("Off Song", "Outer") } }
+  local META_OFF = "###meta-off###"
+  payloads[META_OFF] = { data = { { data = {
+    ["xesam:asText"] = { type = "s", data = "off one\noff two" },
+    ["xesam:url"] = { type = "s", data = "" },
+  } } } }
+  host.script.active = { exitCode = 0, stdout = ACTIVE_OFF }
+  host.script.embedded = { exitCode = 0, stdout = META_OFF }
+  before = #host.layerCalls
+  refresh()
+  local appeared = false
+  for i = before + 1, #host.layerCalls do
+    if host.layerCalls[i].op == "show" then appeared = true end
+  end
+  ok(not appeared, "overlay: opt-out keeps the surface hidden")
+  host.config.overlay_enabled = true
+end
+
+-- ── 6) export .lrc sidecar next to a local audio file ──────────────────────
+do
+  host.script.active = { exitCode = 0, stdout = "###active-export###" }
+  host.script.embedded = { exitCode = 0, stdout = "###meta-url###" }
+  refresh()
+  local m = host.media()
+  ok(m ~= nil and m.trackUrl == "file:///tmp/ml-music/Song.mp3",
+    "export: snapshot carries the real track URL (got " .. tostring(m and m.trackUrl) .. ")")
+  host.watches["panel_req"]({ action = "exportLrc" })
+  local body = host.files["/tmp/ml-music/Song.lrc"]
+  ok(type(body) == "string" and body:find("alpha", 1, true) ~= nil,
+    "export: sidecar .lrc written next to the audio file")
+  local btn = false
+  for _, nc in ipairs(host.notifyCalls) do
+    if nc.title == "export.success" and nc.opts and nc.opts.actions
+      and nc.opts.actions[1] and nc.opts.actions[1].label == "export.show-in-folder" then
+      btn = true
+    end
+  end
+  ok(btn, "export: success notification carries the Show-in-folder button")
+end
+
+-- ── 7) an existing .lrc is never overwritten ───────────────────────────────
+do
+  host.files["/tmp/ml-music/Song.lrc"] = "KEEP-ME"
+  host.watches["panel_req"]({ action = "exportLrc" })
+  ok(host.files["/tmp/ml-music/Song.lrc"] == "KEEP-ME",
+    "export: an existing .lrc is never overwritten")
+  local warned = false
+  for _, nc in ipairs(host.notifyCalls) do
+    if nc.title == "export.already-exists" then warned = true end
+  end
+  ok(warned, "export: existing file is reported, not silently skipped")
+end
+
+-- ── 8) non-local track + plain-toast fallback on old hosts ─────────────────
+do
+  local ACTIVE_WEB = "###active-web###"
+  payloads[ACTIVE_WEB] = { data = { true, fields("Web Song", "Webartist") } }
+  local META_WEB = "###meta-web###"
+  payloads[META_WEB] = { data = { { data = {
+    ["xesam:asText"] = { type = "s", data = "web one\nweb two" },
+    ["xesam:url"] = { type = "s", data = "https://example.com/a.mp3" },
+  } } } }
+  host.script.active = { exitCode = 0, stdout = ACTIVE_WEB }
+  host.script.embedded = { exitCode = 0, stdout = META_WEB }
+  refresh()
+  host.watches["panel_req"]({ action = "exportLrc" })
+  local saved = nil
+  local seen = {}
+  for path, content in pairs(host.files) do
+    seen[#seen + 1] = path
+    if path:match("^/tmp/ml%-scen/.+%.lrc$") and type(content) == "string" and content:find("web one", 1, true) then saved = path end
+  end
+  local wm = host.media()
+  ok(saved ~= nil, "export: non-local track saves into the plugin data dir (trackUrl="
+    .. tostring(wm and wm.trackUrl) .. " status=" .. tostring(wm and wm.lyricsStatus)
+    .. " n=" .. tostring(wm and wm.lyrics and #wm.lyrics) .. " files={" .. table.concat(seen, "; ") .. "})")
+
+  local ACTIVE_WEB2 = "###active-web2###"
+  payloads[ACTIVE_WEB2] = { data = { true, fields("Web Song 2", "Webartist") } }
+  local META_WEB2 = "###meta-web2###"
+  payloads[META_WEB2] = { data = { { data = {
+    ["xesam:asText"] = { type = "s", data = "w1\nw2" },
+    ["xesam:url"] = { type = "s", data = "https://example.com/b.mp3" },
+  } } } }
+  host.script.active = { exitCode = 0, stdout = ACTIVE_WEB2 }
+  host.script.embedded = { exitCode = 0, stdout = META_WEB2 }
+  refresh()
+  host.notifyThrows = true
+  local before = #host.notifyCalls
+  host.watches["panel_req"]({ action = "exportLrc" })
+  host.notifyThrows = false
+  local okFallback = false
+  for i = before + 1, #host.notifyCalls do
+    local nc = host.notifyCalls[i]
+    if nc.title == "export.success" and nc.opts == nil then okFallback = true end
+  end
+  ok(okFallback, "export: plain toast fallback when action options are rejected")
+end
+
 print(string.format("\n%d passed, %d failed (scenarios)", passed, failed))
 os.exit(failed == 0 and 0 or 1)

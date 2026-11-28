@@ -254,8 +254,29 @@ local function currentOffsetMs()
   return lyrics_lib.effectiveOffsetMs(global, override)
 end
 
+-- Overlay surface lifetime (see overlay.luau): show while a track with
+-- lyrics plays, hide on pause/stop/no lyrics. Old hosts without
+-- noctalia.layer: a no-op, the panel and widgets are unaffected.
+local overlayShown = false
+
+local function updateOverlayVisibility()
+  local want = lyrics_lib.overlayVisible({
+    overlay_enabled = noctalia.getConfig("overlay_enabled"),
+    playing = snapshot.playing == true,
+    hasLyrics = #(snapshot.lyrics or {}) > 0,
+    status = snapshot.lyricsStatus,
+  })
+  if want == overlayShown then return end
+  overlayShown = want
+  local api = noctalia.layer
+  if type(api) ~= "table" then return end
+  local fn = want and api.show or api.hide
+  if type(fn) == "function" then pcall(fn, "overlay") end
+end
+
 local function publish()
   snapshot.offsetMs = currentOffsetMs()
+  updateOverlayVisibility()
   noctalia.state.set("media", snapshot)
 end
 
@@ -1481,7 +1502,9 @@ function onConfigChanged()
 end
 
 function onEnable()
+  overlayShown = false
   publish()
+  updateOverlayVisibility()
   refreshPlayer()
 end
 

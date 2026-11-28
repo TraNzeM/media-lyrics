@@ -3,7 +3,7 @@
 local fake = {}
 
 local function new()
-  return { callbacks = {}, now = 0, killed = {}, callLog = {}, files = {}, revealCalls = {}, openCalls = {}, notifyCalls = {} }
+  return { callbacks = {}, now = 0, killed = {}, callLog = {}, files = {}, revealCalls = {}, openCalls = {}, notifyCalls = {}, layerCalls = {}, config = {}, notifyThrows = false }
 end
 
 local function schedule(host, cb, ...)
@@ -65,7 +65,7 @@ function fake.install(payloads)
 
   local state_store = {}
   host.noctalia = {
-    getConfig = function() return nil end,
+    getConfig = function(k) return host.config[k] end,
     tr = function(s) return s end,
     nowMs = function() return host.now end,
     expandPath = function(p) return p end,
@@ -76,7 +76,15 @@ function fake.install(payloads)
     fileExists = function(path) return host.files[path] ~= nil end,
     revealPath = function(path) host.revealCalls[#host.revealCalls+1] = path end,
     openPath = function(path) host.openCalls[#host.openCalls+1] = path end,
-    notify = function(title, body, opts) host.notifyCalls[#host.notifyCalls+1] = { title=title, body=body, opts=opts } end,
+    notify = function(title, body, opts)
+      -- host.notifyThrows simulates pre-API-56 shells that reject action options
+      if host.notifyThrows and opts ~= nil then error("action options rejected") end
+      host.notifyCalls[#host.notifyCalls+1] = { title=title, body=body, opts=opts }
+    end,
+    layer = {
+      show = function(id) host.layerCalls[#host.layerCalls+1] = { op = "show", id = id } end,
+      hide = function(id) host.layerCalls[#host.layerCalls+1] = { op = "hide", id = id } end,
+    },
     download = function() end,
     setUpdateInterval = function() end,
     string = {

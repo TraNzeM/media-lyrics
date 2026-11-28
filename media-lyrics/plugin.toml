@@ -467,9 +467,15 @@ options = [
 id = "toggle"
 entry = "shortcut.luau"
 
-# Fullscreen click-through layer for the live lyric overlay.
+# Full-screen click-through karaoke overlay (opt-in). The service shows it
+# only while a track with lyrics plays and hides it on pause/stop, so the
+# surface is lazy. An empty input region keeps desktop clicks below it, and
+# it never takes keyboard focus.
 [[layer]]
 id = "overlay"
-entry = "desktop.luau"
+entry = "overlay.luau"
+layer = "top"
+anchors = ["top", "bottom", "left", "right"]
+exclusive_zone = -1
 click_through = true
 keyboard = "none"

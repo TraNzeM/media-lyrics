@@ -996,7 +996,9 @@ lib.exportPath = lib.exportLrcPath
 -- Visibility helper for desktop overlay.
 function lib.overlayVisible(state)
   state = state or {}
-  if state.overlay_enabled == false then return false end
+  -- Fail closed: the overlay is opt-in, so anything but an explicit `true`
+  -- keeps the surface hidden.
+  if state.overlay_enabled ~= true then return false end
   if state.playing ~= true then return false end
   if state.hasLyrics ~= true then return false end
   if (state.status and state.status ~= "" and not lib.isLyricsShown(state.status)) then return false end
