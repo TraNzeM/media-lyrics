@@ -150,7 +150,14 @@ The panel shows the active MPRIS player automatically; when nothing is playing i
 - **Tooltips** — transport buttons and the offset block explain themselves on hover. Lyric rows show no tooltip; clicking a row still seeks to that line.
 - **Settings** — lyric timing offset in ms, on-disk cache, local lyrics folder. Translatable UI: strings go through Noctalia's i18n (`noctalia.tr`, English ships in the plugin; other locales via Noctalia Translate).
 - **Save `.lrc` export** — "Save .lrc" in the panel footer writes the loaded lyrics to a `.lrc` file: next to the audio file for local tracks, into the local lyrics folder (or the plugin data directory) for streams. An existing file is never overwritten; the notification offers **Show in folder** (older shells get a plain notification).
+
+  ![Lyrics saved notification with Show in folder](screenshots/export-saved.png)
+
 - **Desktop overlay** — opt-in (`overlay_enabled`) full-screen, click-through layer with the current line and its karaoke word fill plus up to two following lines (`overlay_lines`), parked at the bottom, centre or top of the screen (`overlay_anchor`). It shows only while a track with lyrics plays, hides on pause and stop, and never takes the keyboard.
+
+  ![Desktop overlay: karaoke word fill with following lines](screenshots/overlay-karaoke.png)
+
+  ![Desktop overlay: pause marker between the lines](screenshots/overlay-pause.png)
 
 ## Advantages over alternative lyric plugins
 
