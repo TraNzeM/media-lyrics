@@ -1193,32 +1193,21 @@ renderImpl = function()
     -- to the pre-background layout (the art branch only adds a paint layer).
     tree = ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, rootKids)
   else
-    -- The image node keeps the CONTENT-BOX size (M) - the only size that leaves
-    -- the layout exactly where it was - and the art is stretched over the host
-    -- inset with a PAINT-ONLY scale (the same trick desktop.luau uses).
-    -- The host sizes an image from the CONTAINER WIDTH and derives the height
-    -- from the source aspect: `fit = "cover"` ignores a declared height, while
-    -- `fit = "fill"` honours it and derives the width. A square panel therefore
-    -- needs the art's own aspect, which the service publishes (`artAspect`):
-    -- `fill` + height = M gives the full height, and the horizontal scale pulls
-    -- the width out to the surface, so a wide cover no longer leaves a band at
-    -- the bottom.
-    -- 0.5% overshoot only: the art is dimmed, so a one-pixel spill is invisible,
-    -- while a shortfall would show as a bright line along the panel edge.
-    local bleed = (SURF / math.max(1, M)) * 1.005
-    local asp = (type(s.artAspect) == "number" and s.artAspect > 0.05) and s.artAspect or 1
-    -- The panel surface has rounded corners and the art, grown over the inset,
-    -- is not clipped by that arc - so the art carries the same radius itself.
-    -- The scale is applied after the radius, hence the division: the corner the
-    -- user sees is then the panel's own radius, not a square nub.
-    -- Panel surface corner radius on this host build, measured from a probe
-    -- frame (the theme exposes no radius to plugins). Divided by the bleed
-    -- because the radius is applied before the scale.
-    local artRadius = 10 / bleed
+    -- Cover background: the art is drawn at the CONTENT BOX and nothing about
+    -- its size is allowed to reach the layout. That restriction is measured,
+    -- not assumed: the host sizes an image from the CONTAINER WIDTH and derives
+    -- the height from the source aspect, and BOTH `fit = "fill"` and
+    -- scaleX/scaleY count towards layout - a wider art grows the tree, the host
+    -- centres it and the transport row and the footer slide out of the panel.
+    -- Clamping the wrapper with maxWidth/maxHeight stops that growth but also
+    -- clamps the paint, so the art stops at the content box again. With no
+    -- crop/clip API and no way to read the surface size, the 14 px host inset
+    -- around the content box cannot be painted over from a plugin. So the art
+    -- stays inside the content box and the inset reads as the panel's own thin
+    -- frame - the price of a layout that never moves.
     tree = ui.column({ key = "bgwrap", width = M, height = M, gap = 0 }, {
       ui.image({ key = "bgart", path = lastArt, width = M, height = M,
-        fit = "fill", radius = artRadius,
-        scaleX = bleed / asp, scaleY = bleed,
+        fit = "cover", radius = 10,
         opacity = bgOn and T.bgDim or 0 }),
       ui.column({ key = "bgcontent", width = M, height = M,
         padding = T.pad, gap = T.gapBand, translateY = -M }, rootKids),
