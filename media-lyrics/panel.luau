@@ -48,11 +48,13 @@ local T = {
   cover = 50,             -- inner cover size (logical px)
   coverRadius = 10,       -- inner cover corner radius
   bgDim = 0.35,           -- cover-background image opacity (panel)
-  bgRadius = 18,          -- cover-background corner radius (panel)
-  hostInset = 13,         -- the HOST insets panel content by 13 px on every
-                          -- side (measured on a live render - the panel-mini
-                          -- notes; sizing nodes to the full surface made the
-                          -- background poke out of the frame)
+  -- (the background no longer takes a radius: the panel clips the art to
+  -- its own rounded surface, so a radius on the image would double-cut the
+  -- corners and leave wallpaper wedges)
+  hostInset = 14,         -- the HOST insets panel content by 14 px on every
+                          -- side (re-measured on 2026-11-29 with a probe box:
+                          -- content origin = surface origin + 14 px; the old
+                          -- 13 came from an earlier host build)
 
   -- typography
   fsOverline = 11,        -- chrome header / footer
@@ -1163,18 +1165,11 @@ renderImpl = function()
   -- siblings paint above earlier ones, so the text stays on top and opaque.
   --
   -- GEOMETRY: the tree lives in the panel's CONTENT BOX - the host already
-  -- insets panel content by T.hostInset on every side - so every LAYOUT node
-  -- is (surface - 2 * hostInset) square. The art image is PAINT-ONLY: the
-  -- column wraps it at surface size but the content column below re-declares
-  -- the exact content-box geometry and slides over the middle, so the layout
-  -- stays exactly where it was (verified pixel-wise on all three presets —
-  -- the layout never shifts when the background toggles).
-  -- Earlier attempts failed and are documented here so nobody retries them:
-  -- sizing a layout node to the surface shifts everything (reverted 82e2690);
-  -- negative translate paints nothing (the surface clips at its own bounds —
-  -- the 2H/3H probe showed both probes clipped to the same 13 px row).
+  -- insets panel content by T.hostInset on every side - so every node is
+  -- (surface - 2 * hostInset) square; sizing to the full surface made the art
+  -- poke out of the frame, shifted right and down.
   -- STABILITY: once art is known the stack keeps its shape and the toggle
-  -- only flips the images' opacity, so the retained-tree diff never changes
+  -- only flips the image's opacity, so the retained-tree diff never changes
   -- structure (`visible` is NOT used: a hidden child can be dropped from
   -- layout, which would collapse the image slot the content slides over).
   if s.artUrl and s.artUrl ~= "" then lastArt = s.artUrl end
@@ -1182,23 +1177,29 @@ renderImpl = function()
   local sz = cfgStr("panel_size", "medium")
   local SURF = LYR_WIDTH[sz] or LYR_WIDTH.medium
   local M = SURF - 2 * T.hostInset
-  local H = T.hostInset
-  local bgOpacity = bgOn and T.bgDim or 0
   local tree
+  -- MEASURED ON THE HOST (probe boxes, 2026-11-29): the panel surface is
+  -- exactly panel.width tall/wide, content starts at hostInset (14 px) inside
+  -- it, negative translate DOES paint outside the content box, and paint is
+  -- clipped to the surface rect. So the art covers the WHOLE surface by being
+  -- surface-sized and shifted back by the inset; the content column keeps the
+  -- content-box geometry and slides up over it.
+  -- The tree is IDENTICAL whether the background is on or off (only the art's
+  -- opacity changes). That matters: a different tree per state moves the text
+  -- by 11-27 px (measured) because the host centres a tree that does not fill
+  -- the content box, so toggling the setting made the whole panel jump.
   if lastArt == "" then
+    -- No artwork yet: the original tree, so the first paint is pixel-identical
+    -- to the pre-background layout (the art branch only adds a paint layer).
     tree = ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, rootKids)
   else
-    -- The art fills the whole surface; the panel clips to its own rounded
-    -- bounds, so the corners follow the panel radius for free (no per-corner
-    -- geometry, no widget settings involved — fully preset-adaptive). The
-    -- content column slides over the middle opaquely (the card background is
-    -- opaque), leaving art visible only as the frame ring. The ring is dimmed
-    -- a bit more than the old flat card so the text plate reads distinctly.
-    tree = ui.column({ key = "bgwrap", width = SURF, height = SURF, gap = 0 }, {
+    tree = ui.column({ key = "bgwrap", width = M, height = M, gap = 0 }, {
       ui.image({ key = "bgart", path = lastArt, width = SURF, height = SURF,
-        fit = "cover", radius = 0, opacity = bgOn and T.bgDim * 0.72 or 0 }),
+        fit = "cover", radius = 0,
+        translateX = -T.hostInset, translateY = -T.hostInset,
+        opacity = bgOn and T.bgDim or 0 }),
       ui.column({ key = "bgcontent", width = M, height = M,
-        padding = T.pad, gap = T.gapBand, translateY = -M }, rootKids),
+        padding = T.pad, gap = T.gapBand, translateY = -SURF }, rootKids),
     })
   end
   panel.render(tree)
