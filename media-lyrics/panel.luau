@@ -1193,21 +1193,29 @@ renderImpl = function()
     -- to the pre-background layout (the art branch only adds a paint layer).
     tree = ui.column({ flexGrow = 1, padding = T.pad, gap = T.gapBand }, rootKids)
   else
-    -- Cover background: the art is drawn at the CONTENT BOX and nothing about
-    -- its size is allowed to reach the layout. That restriction is measured,
-    -- not assumed: the host sizes an image from the CONTAINER WIDTH and derives
-    -- the height from the source aspect, and BOTH `fit = "fill"` and
-    -- scaleX/scaleY count towards layout - a wider art grows the tree, the host
-    -- centres it and the transport row and the footer slide out of the panel.
-    -- Clamping the wrapper with maxWidth/maxHeight stops that growth but also
-    -- clamps the paint, so the art stops at the content box again. With no
-    -- crop/clip API and no way to read the surface size, the 14 px host inset
-    -- around the content box cannot be painted over from a plugin. So the art
-    -- stays inside the content box and the inset reads as the panel's own thin
-    -- frame - the price of a layout that never moves.
+    -- Cover background. MEASURED on this host build (probe boxes + a pixel
+    -- scan of real frames):
+    --  * the surface is the full panel (440/520/640), the content box starts at
+    --    T.hostInset (14 px) inside it, and paint is clipped to the SURFACE;
+    --  * the host sizes an image from the CONTAINER WIDTH and derives the
+    --    height from the source aspect (`fit = "cover"`), a declared height is
+    --    ignored; `fit = "fill"` honours the height but widens the node;
+    --  * ANY node wider/taller than the content box widens the tree, and the
+    --    host re-centres a wider tree - the transport row and the footer then
+    --    slide out of the panel. `maxWidth`/`maxHeight` stop that growth but
+    --    clamp the PAINT as well, so the art stops at the content box again;
+    --  * scaleX/scaleY are counted in layout in a panel; `clip` is an option
+    --    token in this build but it does not make the overflow paint-only;
+    --  * negative translate paints outside the content box without touching
+    --    layout.
+    -- Conclusion: the art can cover the content box on every preset for any
+    -- cover aspect, but not the 14 px inset around it - from a plugin the inset
+    -- is unpaintable. It is drawn flat (no own radius) so the panel's own
+    -- rounded corners clip it, which keeps the visible frame even.
+    local asp = (type(s.artAspect) == "number" and s.artAspect > 0.05) and s.artAspect or 1
     tree = ui.column({ key = "bgwrap", width = M, height = M, gap = 0 }, {
-      ui.image({ key = "bgart", path = lastArt, width = M, height = M,
-        fit = "cover", radius = 10,
+      ui.image({ key = "bgart", path = lastArt, width = M, height = M / asp,
+        fit = "cover",
         opacity = bgOn and T.bgDim or 0 }),
       ui.column({ key = "bgcontent", width = M, height = M,
         padding = T.pad, gap = T.gapBand, translateY = -M }, rootKids),
