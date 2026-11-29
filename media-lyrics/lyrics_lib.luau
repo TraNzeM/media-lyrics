@@ -1090,6 +1090,13 @@ local function be16(s, i)
   return a * 256 + b
 end
 
+-- WebP stores its frame sizes little-endian (PNG/JPEG are big-endian).
+local function le16(s, i)
+  local a, b = s:byte(i, i + 1)
+  if not b then return nil end
+  return a + b * 256
+end
+
 function lib.imageSize(path)
   if type(path) ~= "string" or path == "" then return nil end
   -- The lib is loaded by the test suite too, where the host API is absent.
@@ -1114,14 +1121,16 @@ function lib.imageSize(path)
         return w, h
       end
     elseif tag == "VP8 " then
-      local w = be16(data, 27)
-      local h = be16(data, 29)
+      -- 3-byte frame tag + 3-byte start code, then 14-bit size fields.
+      local w = le16(data, 27)
+      local h = le16(data, 29)
       if w and h and w > 0 and h > 0 then return w % 16384, h % 16384 end
     elseif tag == "VP8L" then
+      -- Lossless: width and height are two packed 14-bit fields.
       local b1, b2, b3, b4 = data:byte(22, 25)
       if b4 then
-        local w = 1 + (((b2 % 64) * 256 + b1) + (b3 % 16) * 65536)
-        local h = 1 + (((b4 % 16) * 65536 + (b3 // 16) * 256) + (b2 // 64) * 16384)
+        local w = 1 + (b1 + (b2 % 64) * 256)
+        local h = 1 + ((b2 // 64) + (b3 * 4) + ((b4 % 16) * 1024))
         return w, h
       end
     end
