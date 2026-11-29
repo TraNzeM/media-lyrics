@@ -1069,4 +1069,102 @@ function lib.pickWidgetBox(cfg, preferredOutput, probe)
   return best
 end
 
+-- Pixel size of an image file, read from its own header.
+-- WHY this exists: ui.image sizes itself from the container WIDTH and derives
+-- the height from the source aspect (`fit = "cover"` ignores a declared
+-- height, `fit = "fill"` honours it but derives the width). A panel is square,
+-- so a non-square cover leaves an uncovered band that no amount of layout
+-- tuning can close - the aspect is the missing input. Parsing it here keeps
+-- the knowledge in one place and out of the render path (see the cache in
+-- service.luau).
+-- Supports PNG, JPEG (SOFn) and WebP (VP8X/VP8/VP8L). Returns w, h or nil.
+local function be32(s, i)
+  local a, b, c, d = s:byte(i, i + 3)
+  if not d then return nil end
+  return ((a * 256 + b) * 256 + c) * 256 + d
+end
+
+local function be16(s, i)
+  local a, b = s:byte(i, i + 1)
+  if not b then return nil end
+  return a * 256 + b
+end
+
+function lib.imageSize(path)
+  if type(path) ~= "string" or path == "" then return nil end
+  -- The lib is loaded by the test suite too, where the host API is absent.
+  if type(noctalia) ~= "table" or type(noctalia.readFile) ~= "function" then return nil end
+  local ok, data = pcall(noctalia.readFile, path)
+  if not ok or type(data) ~= "string" or #data < 30 then return nil end
+  -- PNG: 8-byte signature, then IHDR with width/height at 17 and 21.
+  if data:sub(2, 4) == "PNG" then
+    local w, h = be32(data, 17), be32(data, 21)
+    if w and h and w > 0 and h > 0 then return w, h end
+    return nil
+  end
+  -- WebP: RIFF....WEBP, then a chunk tag.
+  if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then
+    local tag = data:sub(13, 16)
+    if tag == "VP8X" then
+      local b1, b2, b3 = data:byte(25, 27)
+      local c1, c2, c3 = data:byte(28, 30)
+      if b3 and c3 then
+        local w = 1 + b1 + b2 * 256 + b3 * 65536
+        local h = 1 + c1 + c2 * 256 + c3 * 65536
+        return w, h
+      end
+    elseif tag == "VP8 " then
+      local w = be16(data, 27)
+      local h = be16(data, 29)
+      if w and h and w > 0 and h > 0 then return w % 16384, h % 16384 end
+    elseif tag == "VP8L" then
+      local b1, b2, b3, b4 = data:byte(22, 25)
+      if b4 then
+        local w = 1 + (((b2 % 64) * 256 + b1) + (b3 % 16) * 65536)
+        local h = 1 + (((b4 % 16) * 65536 + (b3 // 16) * 256) + (b2 // 64) * 16384)
+        return w, h
+      end
+    end
+    return nil
+  end
+  -- JPEG: walk the marker chain until a Start-Of-Frame segment.
+  if data:byte(1) == 0xFF and data:byte(2) == 0xD8 then
+    local i = 3
+    local n = #data
+    while i <= n - 9 do
+      if data:byte(i) ~= 0xFF then
+        i = i + 1
+      else
+        local marker = data:byte(i + 1)
+        if marker == 0xFF then
+          i = i + 1
+        elseif marker >= 0xC0 and marker <= 0xCF
+          and marker ~= 0xC4 and marker ~= 0xC8 and marker ~= 0xCC then
+          local h = be16(data, i + 5)
+          local w = be16(data, i + 7)
+          if w and h and w > 0 and h > 0 then return w, h end
+          return nil
+        elseif marker == 0xD8 or marker == 0xD9 or (marker >= 0xD0 and marker <= 0xD7) then
+          i = i + 2
+        else
+          local len = be16(data, i + 2)
+          if not len or len < 2 then return nil end
+          i = i + 2 + len
+        end
+      end
+    end
+    return nil
+  end
+  return nil
+end
+
+-- Width / height as a single number, or nil when the file is unreadable or the
+-- format is unknown. Callers treat nil as "square" (the safe default: a square
+-- cover fills a square panel exactly).
+function lib.imageAspect(path)
+  local w, h = lib.imageSize(path)
+  if not w or not h or h == 0 then return nil end
+  return w / h
+end
+
 return lib
