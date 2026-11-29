@@ -179,7 +179,7 @@ Per-instance settings, in the widget's own settings popup:
 
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
-| `width` | `int` | `320` | Content width in logical px (160–4000). Keep the editor box on auto so the tile hugs the content. |
+| `width` | `int` | `320` | Content width in logical px (160–4000). Auto-size mode only: with a fixed box in the widget editor the box width wins and this value is ignored. |
 | `font_size` | `int` | `12` | Lyrics font size (8–96); the row height follows it. |
 | `lines` | `int` | `3` | Lyric lines in the window (1–15); a wrapped line takes two rows. |
 | `color` | `color` | `on_surface` | Colour of the regular lyric rows. |
@@ -188,6 +188,7 @@ Per-instance settings, in the widget's own settings popup:
 | `word_sweep` | `bool` | on | Word-by-word sweep of the current line; off = the whole line lights at once. |
 | `show_artist` | `bool` | on | Artist line under the title. |
 | `show_cover` | `bool` | on | Album art in the header. |
+| `cover_bleed` | `bool` | on | Cover background shape: on — the art reaches the widget edges (corners follow the widget rounding); off — a rounded cover block inside the padding with exactly the radius set in the editor. |
 | `hide_when_no_media` | `bool` | off | Hide the widget when no MPRIS player is active. |
 | `hide_when_idle` | `bool` | off | Hide the widget while playback is paused. |
 
