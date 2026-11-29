@@ -9,14 +9,18 @@
 2. Create a feature branch: `git checkout -b feat/my-feature`.
 3. Make your changes (see [plugin docs](media-lyrics/README.md) for architecture
    and IPC details).
-4. Run the syntax check on every `.luau` file you touched:
+4. Run the tests and the syntax check on every `.luau` file you touched:
 
    ```sh
+   lua tests/run_lib_tests.lua && lua tests/run_scenarios.lua
    luac -p media-lyrics/panel.luau && luac -p media-lyrics/service.luau
    ```
 
    If `luac` is not installed, install `luau` from your distribution's
-   package manager (Arch: `sudo pacman -S luau`).
+   package manager (Arch: `sudo pacman -S luau`). Note `luac -p` (PUC-Lua)
+   accepts syntax the host's Luau parser rejects — Luau has no `goto` and no
+   labels, and a plugin that uses them fails to load with one log line. The
+   test harness greps for them as a guard.
 5. Smoke-test the plugin locally — add the parent directory as a Noctalia
    source and enable it:
 
