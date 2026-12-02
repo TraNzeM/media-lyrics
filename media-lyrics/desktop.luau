@@ -288,6 +288,17 @@ end
 local HOST_INSET_X, HOST_INSET_Y = 13, 10
 
 local boxCache, boxAt = nil, 0
+-- Keys THIS plugin declares. The host's per-instance settings table also holds
+-- its own keys (background, background_opacity, background_padding,
+-- background_radius); probing those through getConfig logged
+-- "read undeclared setting" on every render. Probe only what we own.
+local PLUGIN_SETTING_KEYS = {
+  show_artist = true, show_cover = true, lines = true, width = true,
+  font_size = true, color = true, active_color = true, word_sweep = true,
+  shadow = true, cover_bleed = true, cover_background = true,
+  hide_when_idle = true, hide_when_no_media = true, pause_marker = true,
+  pause_marker_text = true, pause_gap_ms = true,
+}
 local function widgetBox()
   local now = os.time()
   if boxCache ~= nil and (now - boxAt) < 3 then return boxCache or nil end
@@ -297,7 +308,10 @@ local function widgetBox()
   if okCfg and type(cfg) == "table" then
     local okOut, outName = pcall(function() return noctalia.focusedOutputName() end)
     boxCache = lyrics_lib.pickWidgetBox(cfg, okOut and outName or nil,
-      function(key) return noctalia.getConfig(key) end) or false
+      function(key)
+        if not PLUGIN_SETTING_KEYS[key] then return nil end
+        return noctalia.getConfig(key)
+      end) or false
   end
   return boxCache or nil
 end

@@ -433,6 +433,13 @@ local function buildLyricsBody(s)
     for i, c in ipairs(cands) do
       local label = (c.title or "") .. " — " .. (c.artist or "")
       if (c.album or "") ~= "" then label = label .. " (" .. c.album .. ")" end
+      -- Second line: the first lyric lines of THIS candidate. Without it the
+      -- picker is a list of identical "Title — Artist (Album)" rows.
+      local preview = tostring(c.preview or "")
+      if preview ~= "" then
+        if #preview > 90 then preview = preview:sub(1, 90) .. "…" end
+        label = label .. "\n" .. preview
+      end
       local isActive = (s.lyricsVariantIndex == i)
       rows[#rows + 1] = ui.button({
         key = "cand" .. i,
@@ -457,8 +464,25 @@ local function buildLyricsBody(s)
     return rows
   end
   if s.lyricsStatus == "error" then
-    return { ui.label({ text = noctalia.tr("panel.lyrics-error") .. (s.lyricsError or ""),
-      color = "error", fontSize = T.fsFarLyric, textAlign = "center" }) }
+    -- The message alone left the user with nothing to do: a lookup can fail on
+    -- one slow provider while the next is fine, so offer an explicit retry.
+    return {
+      ui.label({ text = noctalia.tr("panel.lyrics-error") .. (s.lyricsError or ""),
+        color = "error", fontSize = T.fsFarLyric, textAlign = "center" }),
+      ui.button({
+        key = "retry-lyrics",
+        text = noctalia.tr("panel.retry"),
+        fontSize = T.fsFarLyric,
+        color = T.lyricActive,
+        variant = "ghost",
+        fill = "surface_container/0.4",
+        radius = 8,
+        padding = 6,
+        onClick = function()
+          noctalia.state.set("panel_req", { action = "reloadLyrics" })
+        end,
+      }),
+    }
   end
   if lyrics_lib.isLyricsShown(s.lyricsStatus) and #(s.lyrics or {}) > 0 then
     -- ready, or "choose" with the picker closed (or a picked variant live):

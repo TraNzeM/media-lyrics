@@ -593,5 +593,42 @@ do
 end
 
 
+-- ── #1692 regression guards: parse cost profile, previews, credit detection ──
+do
+  -- readTimestamp: the byte reader must accept every shape the old patterns did
+  local shapes = {
+    { "[00:12.34]a", 12.34 }, { "[1:02.5]a", 62.5 }, { "[00:07]a", 7 },
+    { "[00:07.0025]a", 7.0025 }, { "[00:07:50]a", 7.5 }, { "[00:07-50]a", 7.5 },
+    { "  [00:03.10]a", 3.10 },
+  }
+  for _, c in ipairs(shapes) do
+    local v, np = lib.readTimestamp(c[1], 1)
+    ok(v and math.abs(v - c[2]) < 1e-6, "readTimestamp reads " .. c[1])
+    ok(np and c[1]:sub(np) == "a", "readTimestamp leaves the text after the tag (" .. c[1] .. ")")
+  end
+  ok(lib.readTimestamp("[ar:someone]", 1) == nil, "readTimestamp rejects a metadata tag")
+  ok(lib.readTimestamp("plain text", 1) == nil, "readTimestamp rejects plain text")
+
+  -- several tags on one line still collapse onto the same text
+  local multi = lib.parseLrc("[00:01.00][00:09.00]same line", 0)
+  ok(#multi == 2, "parseLrc expands multiple timestamps")
+  ok(multi[1].text == "same line" and multi[2].text == "same line",
+    "parseLrc keeps the text for both timestamps")
+
+  -- credits after a timestamp are metadata, lyrics that merely contain a colon are not
+  ok(lib.isNetEaseMetaLine("[00:00.000] 作词: 田一龙"), "credit row detected")
+  ok(lib.isNetEaseMetaLine("Composer: someone"), "latin credit row detected")
+  ok(not lib.isNetEaseMetaLine("他说: 走吧"), "a lyric line with a colon is not a credit")
+  ok(not lib.isNetEaseMetaLine("晚风吹过这条长街"), "a plain lyric line is not a credit")
+
+  -- picker preview: first lines, no timestamps, no word markers, no credits
+  local prev = lib.previewLines(
+    "[00:00.00] 作词: 田一龙\n[00:12.00]晚风吹过\n[00:16.00]<00:16.00>灯火<00:16.40>摇晃",
+    2)
+  ok(prev == "晚风吹过 · 灯火摇晃", "previewLines: two lines, tags stripped, credits dropped")
+  ok(lib.previewLines("", 2) == "", "previewLines: empty body")
+end
+
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
