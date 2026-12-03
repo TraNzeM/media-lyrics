@@ -325,8 +325,8 @@ local function acceptLyrics(provider, synced, plain, key)
   return true
 end
 
--- Shell offline switch (`shell.offline_mode`): блокируем сетевые обращения к
--- провайдерам текстов. Кэш, sidecar .lrc и embedded-тексты работают как обычно.
+-- Shell offline switch (`shell.offline_mode`): block network requests to
+-- lyric providers. Cache, sidecar .lrc and embedded texts keep working as usual.
 local function offlineMode()
   local ok, v = pcall(function() return noctalia.getSetting("shell.offline_mode") end)
   return ok and v == true
@@ -350,8 +350,8 @@ local function finishError(msg)
   publish()
 end
 
--- Offline: локальные источники ничего не дали, сеть выключена шеллом. Отдельный
--- статус, чтобы поверхности показали «Offline», а не «No lyrics found».
+-- Offline: local sources gave nothing and the shell turned the network off. A separate
+-- status, so surfaces show "Offline" instead of "No lyrics found".
 local function finishOffline()
   snapshot.lyrics = {}
   snapshot.lyricsStatus = "offline"
@@ -366,7 +366,7 @@ end
 -- swap it in ONLY when the lyrics match line for line: the text the configured
 -- provider gave is never swapped for another variant.
 local function tryWordUpgrade(artist, title, album, durationSec, key, gen, shownSynced)
-  -- Offline: апгрейд до word-timed копии — сетевой запрос (lrcmux).
+  -- Offline: the upgrade to a word-timed copy is a network request (lrcmux).
   if offlineMode() then return end
   noctalia.runAsync({ "curl", "-sSf", "-m", "8", "--connect-timeout", "5", "-4",
     lrcmuxUrl(artist, title, album, durationSec) }, function(res)
@@ -896,8 +896,8 @@ local function loadLyricsForTrack(artist, title, album, durationSec, key, embedd
       finalSettle(stash, isError)
     end
   end
-  -- Offline: локальные источники (sidecar/каталог/embedded/кэш) уже отработали
-  -- выше — дальше только сеть, её offline_mode шелла и запрещает.
+  -- Offline: local sources (sidecar/catalog/embedded/cache) have already run
+  -- above — what remains is the network, which shell offline_mode forbids.
   if offlineMode() then
     finishOffline()
   else
@@ -1327,7 +1327,7 @@ local function applyPlayer(n)
 end
 
 local function refreshPlayer()
-  -- Sync path: noctalia.mediaPlayer() (plugin_api 51) — без busctl и колбэка.
+  -- Sync path: noctalia.mediaPlayer() (plugin_api 51) — no busctl, no callback.
   do
     local ok, resp = pcall(function() return noctalia.mediaPlayer() end)
     if ok then
@@ -1344,8 +1344,8 @@ local function refreshPlayer()
   -- The in-flight guard must SELF-HEAL... when the async callback is lost —
   -- host spawn saturation during a burst of track flips — a plain boolean
   -- stayed set forever, the poll died and the snapshot froze on one track
-  -- while the interpolated clock kept running (owner: "плагин завис на треке,
-  -- время улетело"). A refresh stuck longer than 5 s is presumed dead and
+  -- while the interpolated clock kept running (owner: "the plugin hung on a track,
+  -- the time ran away"). A refresh stuck longer than 5 s is presumed dead and
   -- the poll re-arms.
   if refreshInFlight and (nowMs() - refreshStartedMs) < 5000 then return end
   refreshInFlight = true
@@ -1475,7 +1475,7 @@ noctalia.state.watch("panel_req", function(value)
   elseif value.action == "openLyricChoices" then
     -- User opened the lyrics-variant picker: fetch LRCLIB search candidates
     -- on demand and publish the list without touching the playing lyrics.
-    -- Offline: кандидаты приходят только из сети — искать нечего.
+    -- Offline: candidates come from the network only — there is nothing to search.
     if not offlineMode() then
       openLyricChoices()
     end
@@ -1542,15 +1542,15 @@ noctalia.state.watch("panel_req", function(value)
       end
     end
   elseif value.action == "repaint" then
-    -- Панель изменила локальный флаг (hover). Публикуем НЕ здесь, а на своём
-    -- тике: state.set из pointer-callback не должен перестраивать дерево
-    -- панели в том же dispatch.
+    -- The panel changed a local flag (hover). Publish NOT here, but on its own
+    -- tick: state.set from a pointer callback must not rebuild the panel tree
+    -- in the same dispatch.
     pendingRepaint = true
   end
 end)
 
--- Обработчик кнопки "Show in folder" у export-уведомлений (plugin_api 56
--- зовёт по имени глобала, имя переживает hot reload).
+-- Handler for the "Show in folder" button of export notifications (plugin_api 56
+-- calls it by global name, so the name survives a hot reload).
 function onExportNotifyAction(id, ctx)
   if id == "reveal" and type(ctx) == "string" and ctx ~= "" then
     local fn = noctalia.revealPath

@@ -271,8 +271,8 @@ lib.NETEASE_PLACEHOLDERS = NETEASE_PLACEHOLDERS
 
 function lib.isPlaceholderLyrics(raw)
   raw = raw or ""
-  -- Плейсхолдеры — короткие фразы/несколько credit-строк; настоящий LRC на порядок больше.
-  -- Полнострочные gsub выполняются в C и убивали 25-мс бюджет колбэка (log lyrics_lib.luau:208/209).
+  -- Placeholders are short phrases / a few credit rows; a real LRC is an order of magnitude bigger.
+  -- Whole-string gsubs run in C and used to burn the 25 ms callback budget (log lyrics_lib.luau:208/209).
   if #raw > PLACEHOLDER_MAX_BYTES then return false end
   -- A payload made ENTIRELY of metadata/credit rows (raw word-timing JSON,
   -- 作曲-style credit tags) is not lyrics: drop it and keep the lookup chain
@@ -712,9 +712,9 @@ function lib.sourceOrder(cfg)
   return out
 end
 
--- разбор «Artist — Title», слитого в title, когда MPRIS yt-music отдаёт пустой artist.
--- Только при пустом artist; разбиваем по ПЕРВОМУ « - »/« — »: первая часть -> artist,
--- вторая -> title. Консервативно: никакой чистки «(Official Video)» и т.п.
+-- parsing "Artist — Title" merged into title, when MPRIS yt-music reports an empty artist.
+-- Only when artist is empty; split at the FIRST " - "/" — ": the first part -> artist,
+-- the second -> title. Conservative: no cleanup of "(Official Video)" and the like.
 function lib.splitTitleArtist(title, artist)
     title = title or ""
     artist = artist or ""
@@ -741,9 +741,9 @@ end
 
 -- split aliases removed
 
--- Плавная проекция позиции: последнее известное положение + wall clock.
--- nowMs / sampleMs в миллисекундах, lastPosSec — секунды; playing — bool;
--- lengthSec — опциональный верхний предел (cap).
+-- Smooth position projection: last known position + wall clock.
+-- nowMs / sampleMs in milliseconds, lastPosSec in seconds; playing — bool;
+-- lengthSec — optional upper bound (cap).
 function lib.projectPosition(lastPosSec, sampleMs, nowMsV, playing, lengthSec)
   lastPosSec = tonumber(lastPosSec) or 0
   sampleMs = tonumber(sampleMs) or nowMsV or 0
@@ -761,9 +761,9 @@ function lib.projectPosition(lastPosSec, sampleMs, nowMsV, playing, lengthSec)
   return pos
 end
 
--- Унифицированный интерполятор позиции для всех entry (panel/panel-mini/desktop).
--- Принимает либо таблицу состояния s, либо позиционные аргументы
--- (lastPosSec, sampleMs, nowMs, playing, lengthSec) как projectPosition.
+-- Unified position interpolator for every entry (panel/panel-mini/desktop).
+-- Accepts either the state table s or positional arguments
+-- (lastPosSec, sampleMs, nowMs, playing, lengthSec) like projectPosition.
 function lib.interpPos(...)
   local args = {...}
   if type(args[1]) == "table" then
@@ -782,8 +782,8 @@ function lib.interpPos(...)
   return lib.projectPosition(args[1], args[2], args[3], args[4], args[5])
 end
 
--- Разбор ответа noctalia.mediaPlayer() (plugin_api 51): tolerant, не ломается
--- на отличиях схемы. Возвращает нормализованную таблицу или nil.
+-- Parsing the noctalia.mediaPlayer() response (plugin_api 51): tolerant, does not break
+-- on schema differences. Returns a normalized table or nil.
 function lib.parseMediaPlayerResponse(resp)
   if type(resp) ~= "table" then return nil end
   --(resp may be wrapped as { data = {...} } or bare)
@@ -959,11 +959,11 @@ function lib.updateOffsetMap(t, key, value)
 end
 
 
--- ── ноты в паузах (instrumental gaps) ───────────────────────────────────────
--- Оценка конца озвучки строки. Словесные метки: последнее слово + средний слот
--- (как заканчивает заливка в fillProgress). Без меток — оценка по числу слов
--- текста (≈0.4 с/слово), зажатая в [1.5, 8] с. Конец никогда не позже начала
--- следующей строки: строка короче спана, маркер не может «съесть» её начало.
+-- ── notes during gaps (instrumental gaps) ────────────────────────────────────
+-- Estimate of when a line stops being sung. Word markers: last word + average slot
+-- (the way the fill ends in fillProgress). Without markers — an estimate from the word
+-- count (≈0.4 s/word), clamped to [1.5, 8] s. The end is never later than the start of
+-- the next line: on a line shorter than its span the marker cannot "eat" its beginning.
 function lib.lineSungEnd(lines, idx, trackEndSec)
   lines = lines or {}
   local cur = lines[idx]
@@ -990,11 +990,11 @@ function lib.lineSungEnd(lines, idx, trackEndSec)
   return sungEnd
 end
 
--- Маркер паузы вместо зависшей строки: строка показывается до конца озвучки
--- (lineSungEnd), дальше до следующей строки идёт хвост. Если хвост >= порога
--- (thresholdMs выбирает, какую паузу считать инструментальной) — в хвосте
--- показываем маркер. Хвост последней строки без известного конца трека паузой
--- не считается: маркер мигал бы в тишине после текста до самого стопа.
+-- Pause marker instead of a stale line: the line is shown until the vocals end
+-- (lineSungEnd), then a tail runs until the next line. If the tail >= the threshold
+-- (thresholdMs decides which pause counts as instrumental) — during the tail
+-- we show the marker. The tail of the last line with an unknown track end does not
+-- count as a pause: the marker would blink in the silence after the text until stop.
 function lib.activeOrPause(lines, pos, thresholdMs, markerText, trackEndSec)
   lines = lines or {}
   thresholdMs = tonumber(thresholdMs) or 5000
